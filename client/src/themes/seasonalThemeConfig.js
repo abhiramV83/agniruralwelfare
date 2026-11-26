@@ -201,21 +201,22 @@ export const INDIAN_SEASONAL_THEMES = [
     socialFocus: "Winter blanket distribution drives, warm clothing support for rural elders, and Republic Day youth discipline parades.",
     effect: "snow", // Subtle falling snowflakes
     colors: {
-      primary: "#2563eb",
+      primary: "#0284c7",
       accent: "#38bdf8",
-      secondary: "#059669",
-      glow: "rgba(37, 99, 235, 0.26)",
-      heroGradient: "linear-gradient(135deg, rgba(37, 99, 235, 0.16) 0%, rgba(56, 189, 248, 0.14) 100%)",
-      badgeBg: "rgba(37, 99, 235, 0.12)",
-      badgeBorder: "rgba(37, 99, 235, 0.35)",
-      badgeText: "#1d4ed8",
-      headerRibbon: "linear-gradient(90deg, #2563eb, #38bdf8, #059669)",
-      cardBorder: "rgba(37, 99, 235, 0.22)",
+      secondary: "#2563eb",
+      glow: "rgba(56, 189, 248, 0.32)",
+      heroGradient: "linear-gradient(135deg, rgba(56, 189, 248, 0.16) 0%, rgba(147, 197, 253, 0.12) 50%, rgba(224, 242, 254, 0.22) 100%)",
+      badgeBg: "rgba(56, 189, 248, 0.14)",
+      badgeBorder: "rgba(56, 189, 248, 0.45)",
+      badgeText: "#0369a1",
+      headerRibbon: "linear-gradient(90deg, #38bdf8 0%, #60a5fa 25%, #93c5fd 50%, #e0f2fe 75%, #38bdf8 100%)",
+      cardBorder: "rgba(147, 197, 253, 0.35)",
     },
     darkAdjustments: {
-      heroGradient: "linear-gradient(135deg, rgba(30, 58, 138, 0.38) 0%, rgba(12, 74, 110, 0.28) 100%)",
+      heroGradient: "linear-gradient(135deg, rgba(15, 23, 42, 0.45) 0%, rgba(30, 58, 138, 0.35) 50%, rgba(12, 74, 110, 0.3) 100%)",
       badgeText: "#93c5fd",
-      glow: "rgba(37, 99, 235, 0.35)",
+      glow: "rgba(56, 189, 248, 0.38)",
+      cardBorder: "rgba(56, 189, 248, 0.32)",
     },
     startMonth: 12,
     startDay: 22,
@@ -225,14 +226,29 @@ export const INDIAN_SEASONAL_THEMES = [
 ];
 
 /**
- * Returns a seasonal theme by its unique identifier.
+ * Returns a seasonal theme by its unique identifier or common alias (e.g. winter, spring, summer).
  */
 export function getSeasonalThemeById(id) {
   if (!id) return INDIAN_SEASONAL_THEMES[0];
   const cleanId = String(id).toLowerCase().trim();
+  const aliasMap = {
+    winter: "shishira",
+    shishir: "shishira",
+    spring: "vasanta",
+    vasant: "vasanta",
+    summer: "grishma",
+    monsoon: "varsha",
+    rainy: "varsha",
+    autumn: "sharad",
+    fall: "sharad",
+    "pre-winter": "hemanta",
+    prewinter: "hemanta",
+    hemant: "hemanta",
+  };
+  const targetId = aliasMap[cleanId] || cleanId;
   return (
     INDIAN_SEASONAL_THEMES.find(
-      (s) => s.id === cleanId || s.name.toLowerCase() === cleanId
+      (s) => s.id === targetId || s.name.toLowerCase() === cleanId || s.name.toLowerCase() === targetId
     ) || INDIAN_SEASONAL_THEMES[0]
   );
 }

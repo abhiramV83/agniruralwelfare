@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, X, AlertTriangle, AlertOctagon, Info, ArrowRight, RefreshCw, CheckCircle2 } from "lucide-react";
+import { Check, X, AlertTriangle, AlertOctagon, Info, ArrowRight, RefreshCw, CheckCircle2, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const ConfirmationContext = createContext(null);
@@ -45,6 +45,8 @@ export function SuccessPopupProvider({ children }) {
       category: options.category || null,
       referenceId: options.referenceId || null,
       applicantName: options.applicantName || null,
+      noteTitle: options.noteTitle || null,
+      noteDesc: options.noteDesc || null,
       details: Array.isArray(options.details) ? options.details : [],
     });
 
@@ -70,6 +72,8 @@ export function SuccessPopupProvider({ children }) {
       category: data.category || null,
       referenceId: data.referenceId || data.registrationId || null,
       applicantName: data.applicantName || data.name || null,
+      noteTitle: data.noteTitle || null,
+      noteDesc: data.noteDesc || null,
       details: data.details || [],
     });
   }, [showConfirmation]);
@@ -215,16 +219,51 @@ export function SuccessPopupProvider({ children }) {
                 {dialogData.message}
               </p>
 
-              {/* Gratitude Note for Successful Submissions */}
-              {dialogType === "success" && (
-                <div className="confirmation-gratitude-note">
-                  <span className="confirmation-gratitude-title">Thank You for Your Support!</span>
-                  <span className="confirmation-gratitude-desc">Your kindness and generosity help us create a better tomorrow.</span>
+              {/* Accepted Application Details / Verification Details */}
+              {dialogData.details && dialogData.details.length > 0 && (
+                <div className="confirmation-details-box" aria-label="Accepted Application Details">
+                  <div className="confirmation-details-header">
+                    <div className="confirmation-details-title-wrap">
+                      <Sparkles size={14} className="confirmation-sparkle-icon" aria-hidden="true" />
+                      <span className="confirmation-details-header-title">
+                        {dialogData.category
+                          ? `${dialogData.category.toUpperCase()} VERIFICATION DETAILS`
+                          : "APPLICATION DETAILS"}
+                      </span>
+                    </div>
+                    {dialogData.referenceId && (
+                      <span className="confirmation-details-reg-badge">
+                        Regd. No: <strong>{dialogData.referenceId}</strong>
+                      </span>
+                    )}
+                  </div>
+                  <div className="confirmation-details-grid">
+                    {dialogData.details.map((item, idx) => (
+                      <div className="confirmation-detail-item" key={idx}>
+                        <span className="confirmation-detail-label">{item.label}</span>
+                        <span className="confirmation-detail-value">{String(item.value || "—")}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Optional Reference or Meta pill (kept inline to preserve landscape height) */}
-              {(dialogData.referenceId || dialogData.applicantName) && (
+              {/* Gratitude / Official Verification Confirmation Note */}
+              {dialogType === "success" && (
+                <div className="confirmation-gratitude-note">
+                  <span className="confirmation-gratitude-title">
+                    {dialogData.noteTitle || (dialogData.details?.length ? "Official Verification Notice" : "Thank You for Your Support!")}
+                  </span>
+                  <span className="confirmation-gratitude-desc">
+                    {dialogData.noteDesc || (dialogData.details?.length
+                      ? "Your application has been received and will be verified by the AGNI Rural Welfare Society administration team."
+                      : "Your kindness and generosity help us create a better tomorrow.")}
+                  </span>
+                </div>
+              )}
+
+              {/* Fallback Reference or Meta pill when details grid is absent */}
+              {(!dialogData.details || dialogData.details.length === 0) && (dialogData.referenceId || dialogData.applicantName) && (
                 <div className="confirmation-meta-row">
                   {dialogData.referenceId && (
                     <span className="confirmation-meta-pill">

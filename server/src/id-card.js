@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const value = (record, ...keys) => {
@@ -8,6 +9,74 @@ const value = (record, ...keys) => {
     if (candidate !== undefined && candidate !== null && String(candidate).trim()) return String(candidate).trim();
   }
   return null;
+};
+
+export const resolveFullAddress = (record) => {
+  if (!record) return "";
+  const candidates = [
+    record.address,
+    record.residentialAddress,
+    record.currentAddress,
+    record.permanentAddress,
+    record.memberAddress,
+    record.cadetAddress,
+    record.details?.address,
+    record.details?.residentialAddress,
+    record.details?.currentAddress,
+    record.details?.memberAddress,
+    record.details?.permanentAddress,
+    record.registrationDetails?.address,
+    record.registrationDetails?.memberAddress,
+    record.registrationDetails?.currentAddress,
+    record.registrationDetails?.residentialAddress,
+    record.registrationDetails?.permanentAddress,
+    record.data?.address,
+    record.data?.residentialAddress,
+    record.data?.currentAddress,
+    record.data?.memberAddress,
+  ];
+
+  let base = "";
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim()) {
+      base = c.trim();
+      break;
+    }
+  }
+
+  const getSub = (k) => {
+    const v = record[k] ?? record.details?.[k] ?? record.registrationDetails?.[k] ?? record.data?.[k];
+    return typeof v === "string" && v.trim() ? v.trim() : "";
+  };
+  const village = getSub("village");
+  const postOffice = getSub("postOffice");
+  const tehsil = getSub("tehsil");
+  const policeStation = getSub("policeStation");
+  const district = getSub("district");
+  const state = getSub("state");
+  const pin = getSub("pinCode") || getSub("pincode") || getSub("pin");
+
+  if (base) {
+    let sup = base;
+    if (village && !sup.toLowerCase().includes(village.toLowerCase())) sup = `Vill: ${village}, ${sup}`;
+    if (postOffice && !sup.toLowerCase().includes(postOffice.toLowerCase())) sup += `, P.O: ${postOffice}`;
+    if (tehsil && !sup.toLowerCase().includes(tehsil.toLowerCase())) sup += `, Tehsil: ${tehsil}`;
+    if (policeStation && !sup.toLowerCase().includes(policeStation.toLowerCase())) sup += `, P.S: ${policeStation}`;
+    if (district && !sup.toLowerCase().includes(district.toLowerCase())) sup += `, Dist: ${district}`;
+    if (state && !sup.toLowerCase().includes(state.toLowerCase())) sup += `, ${state}`;
+    if (pin && !sup.includes(pin)) sup += ` - ${pin}`;
+    return sup;
+  }
+
+  const parts = [];
+  if (village) parts.push(`Vill: ${village}`);
+  if (postOffice) parts.push(`P.O: ${postOffice}`);
+  if (tehsil) parts.push(`Tehsil: ${tehsil}`);
+  if (policeStation) parts.push(`P.S: ${policeStation}`);
+  if (district) parts.push(`Dist: ${district}`);
+  if (state) parts.push(state);
+  if (pin) parts.push(`PIN: ${pin}`);
+  return parts.length ? parts.join(", ") : "";
 };
 
 const dateText = (input) => {
@@ -42,21 +111,40 @@ export async function generateIdCardPdf(record, cfg, copy = {}) {
   const registrationId = record.registrationNumber || record.registrationId || record.memberId || "AGNI-MEM-2026-0001";
   const categoryRaw = record.type || record.registrationType || record.category || "Member";
 
-  let designation = "MEMBER";
-  if (/cadet/i.test(categoryRaw)) designation = "CADET";
-  else if (/volunteer/i.test(categoryRaw)) designation = "VOLUNTEER";
-  else if (/intern|alumni/i.test(categoryRaw)) designation = "INTERN & ALUMNI";
+  let exactCategory = "MEMBER";
+  if (/cadet/i.test(categoryRaw)) exactCategory = "CADET";
+  else if (/volunteer/i.test(categoryRaw)) exactCategory = "VOLUNTEER";
+  else if (/alumni|intern/i.test(categoryRaw)) exactCategory = "ALUMNI & INTERN";
 
-  const qrUrl = `${cfg?.origin || "http://127.0.0.1:5173"}/verify/${encodeURIComponent(registrationId)}`;
+  const designation = exactCategory;
+  const isCadet = designation === "CADET";
+  const isVolunteer = designation === "VOLUNTEER";
+
+  const categoryThemes = {
+    CADET: { color: "#991b1b", accent: "#b45309", badgeW: 140 },
+    MEMBER: { color: "#991b1b", accent: "#0a5c53", badgeW: 140 },
+    VOLUNTEER: { color: "#991b1b", accent: "#c2410c", badgeW: 160 },
+    "ALUMNI & INTERN": { color: "#991b1b", accent: "#b45309", badgeW: 200 },
+  };
+  const theme = categoryThemes[designation] || categoryThemes.MEMBER;
+
+  const qrBase = cfg?.origin || process.env.CLIENT_ORIGIN || "https://agniruralwelfare.org";
+  const qrUrl = `${qrBase}/verify/${encodeURIComponent(registrationId)}`;
   const qrBuffer = await QRCode.toBuffer(qrUrl, { width: 240, margin: 1, color: { dark: "#17231f", light: "#fffafc" } });
 
-  const logoPath = fileURLToPath(new URL("../../client/public/assets/logo.png", import.meta.url));
+  const logoPath = fs.existsSync(fileURLToPath(new URL("../assets/logo.png", import.meta.url)))
+    ? fileURLToPath(new URL("../assets/logo.png", import.meta.url))
+    : fileURLToPath(new URL("../../client/public/assets/logo.png", import.meta.url));
+
+  const signaturePath = fs.existsSync(fileURLToPath(new URL("../assets/approval-signature.png", import.meta.url)))
+    ? fileURLToPath(new URL("../assets/approval-signature.png", import.meta.url))
+    : fileURLToPath(new URL("../../client/public/assets/approval-signature.png", import.meta.url));
 
   const name = value(record, "fullName", "memberName", "cadetName") || "Valued Member";
   const rank = value(record, "rank", "cadetRank", "position") || designation;
   const troopOrInst = value(record, "troopNo", "institution", "memberInstitution", "school", "schoolName", "institute") || "Agni Rural Welfare Society";
   const guardian = value(record, "guardian", "guardianName", "fatherName", "memberGuardian");
-  const address = value(record, "address", "memberAddress", "cadetAddress", "currentAddress", "permanentAddress", "residentialAddress");
+  const address = resolveFullAddress(record);
   const dob = value(record, "dob", "dateOfBirth");
   const blood = value(record, "bloodGroup");
   const approved = record.approvedAt || record.enrollmentDate || record.createdAt || new Date();
@@ -103,35 +191,25 @@ export async function generateIdCardPdf(record, cfg, copy = {}) {
 
       // Organization Header (Centered in remaining space: x: 202, width: 515)
       const headerX = 202, headerW = 515;
-      doc.fillColor(red).font("Helvetica-Bold").fontSize(23).text(brandName.toUpperCase(), headerX, 26, { width: headerW, align: "center", characterSpacing: 0.8 });
-      doc.fillColor("#4b5563").font("Helvetica-Bold").fontSize(13.5).text("Govt. Regd. No. : S/1L/55059", headerX, 58, { width: headerW, align: "center" });
-      doc.fillColor(ink).font("Helvetica-Bold").fontSize(26).text("OFFICIAL IDENTITY CARD", headerX, 84, { width: headerW, align: "center", characterSpacing: 0.5 });
+      doc.fillColor(red).font("Helvetica-Bold").fontSize(23).text(brandName.toUpperCase(), headerX, 22, { width: headerW, align: "center", characterSpacing: 0.8 });
+      doc.fillColor("#4b5563").font("Helvetica-Bold").fontSize(13).text("Govt. Regd. No. : S/1L/55059", headerX, 52, { width: headerW, align: "center" });
+      doc.fillColor(ink).font("Helvetica-Bold").fontSize(25).text("OFFICIAL IDENTITY CARD", headerX, 76, { width: headerW, align: "center", characterSpacing: 0.5 });
+
+      // Prominent, attractive Exact Role Ribbon in Header (matching & CATEGORY & red badge)
+      const roleBannerText = exactCategory;
+
+      const badgeY = 112, badgeH = 26;
+      const displayBadgeText = `&   ${roleBannerText}   &`;
+      const badgeWidth = exactCategory === "ALUMNI & INTERN" ? 220 : exactCategory === "VOLUNTEER" ? 175 : 155;
+      const curBadgeX = headerX + Math.round((headerW - badgeWidth) / 2);
+
+      // Attractive luxury ribbon badge with shadow (#991b1b matching society red badge)
+      doc.save().fillColor("#000000").opacity(0.15).roundedRect(curBadgeX + 1, badgeY + 2, badgeWidth, badgeH, 13).fill().restore();
+      doc.save().fillColor("#991b1b").roundedRect(curBadgeX, badgeY, badgeWidth, badgeH, 13).fill().restore();
+      doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(12).text(displayBadgeText, curBadgeX, badgeY + 7, { width: badgeWidth, align: "center", characterSpacing: 1.1 });
 
       // Clean single motto line
-      doc.fillColor(green).font("Helvetica-Oblique").fontSize(13.5).text(`Motto: ${cleanMotto}`, headerX, 120, { width: headerW, align: "center" });
-
-      // Category Badges (4 side-by-side pills)
-      const categories = ["MEMBER", "CADET", "VOLUNTEER", "INTERN & ALUMNI"];
-      const badgeY = 152, badgeH = 26;
-      const badgeWidths = [105, 95, 115, 155];
-      const totalBadgesW = badgeWidths.reduce((a, b) => a + b, 0) + (categories.length - 1) * 10;
-      let curBadgeX = headerX + Math.round((headerW - totalBadgesW) / 2);
-
-      for (let i = 0; i < categories.length; i++) {
-        const cat = categories[i];
-        const bW = badgeWidths[i];
-        const isActive = designation === cat;
-
-        if (isActive) {
-          doc.save().fillColor(green).roundedRect(curBadgeX, badgeY, bW, badgeH, 13).fill().restore();
-          doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(11).text(`● ${cat}`, curBadgeX, badgeY + 7, { width: bW, align: "center" });
-        } else {
-          doc.save().fillColor("#ffffff").roundedRect(curBadgeX, badgeY, bW, badgeH, 13).fill().restore();
-          doc.roundedRect(curBadgeX, badgeY, bW, badgeH, 13).lineWidth(1).strokeColor(subtleBorder).stroke();
-          doc.fillColor("#64748b").font("Helvetica-Bold").fontSize(10.5).text(cat, curBadgeX, badgeY + 7, { width: bW, align: "center" });
-        }
-        curBadgeX += bW + 10;
-      }
+      doc.fillColor(green).font("Helvetica-Oblique").fontSize(12).text(`Motto: ${cleanMotto}`, headerX, 146, { width: headerW, align: "center" });
 
       // Elegant horizontal divider below photo (at y = 240)
       doc.save().strokeColor(green).lineWidth(1.2).moveTo(28, 240).lineTo(772, 240).stroke().restore();
@@ -140,8 +218,9 @@ export async function generateIdCardPdf(record, cfg, copy = {}) {
       doc.save().fillColor(green).opacity(0.04).circle(530, 360, 110).fill().restore();
 
       // Front Key-Value Rows (All start comfortably below y = 240)
+      const roleNameLabel = isCadet ? "Cadet Name" : designation === "VOLUNTEER" ? "Volunteer Name" : designation === "ALUMNI & INTERN" ? "Applicant Name" : "Name";
       const frontRows = [
-        ["Name", name, false],
+        [roleNameLabel, name, false],
         ["Rank / Role", rank, false],
         ["Regd. No.", registrationId, true],
         ["Institution / Troop", troopOrInst, false],
@@ -208,50 +287,101 @@ export async function generateIdCardPdf(record, cfg, copy = {}) {
       backRows.push(["Valid Until", validUntilVal]);
 
       let by = 82;
-      const bRowH = 29;
       for (let i = 0; i < backRows.length; i++) {
         const [label, bText] = backRows[i];
+        const isAddr = label === "Address";
+
+        let valFontSize = 11.5;
+        let lineGap = 1.2;
+        let addrHeight = 20;
+
+        if (isAddr) {
+          if (bText.length > 90) {
+            valFontSize = 9;
+            lineGap = 1;
+          } else if (bText.length > 55) {
+            valFontSize = 10;
+            lineGap = 1.1;
+          }
+          doc.font("Helvetica-Bold").fontSize(valFontSize);
+          addrHeight = doc.heightOfString(bText, { width: 345, lineGap });
+        }
+
+        const bRowH = isAddr ? Math.max(29, Math.ceil(addrHeight + 8)) : 29;
 
         if (i % 2 === 0) {
           doc.save().fillColor(lightGreen).opacity(0.35).roundedRect(36, by - 2, 570, bRowH - 2, 3).fill().restore();
         }
 
         // Label
-        doc.fillColor("#334155").font("Helvetica-Bold").fontSize(12).text(label, 44, by + 4, { width: 195 });
+        doc.fillColor("#334155").font("Helvetica-Bold").fontSize(11.5).text(label, 44, by + 4, { width: 195 });
         // Colon
-        doc.fillColor(green).font("Helvetica-Bold").fontSize(12).text(":", 242, by + 4, { width: 12 });
-        // Value
-        doc.fillColor(ink).font("Helvetica-Bold").fontSize(12).text(bText, 258, by + 4, { width: 340, height: 20, ellipsis: true });
+        doc.fillColor(green).font("Helvetica-Bold").fontSize(11.5).text(":", 242, by + 4, { width: 12 });
+        // Value - NO ellipsis, full text displayed completely!
+        doc.fillColor(ink).font("Helvetica-Bold").fontSize(valFontSize).text(bText, 258, by + 4, { width: 345, lineGap });
 
         by += bRowH;
       }
 
-      // Organization Contact & Helpline Card
-      doc.roundedRect(36, 362, 570, 114, 6).lineWidth(1).strokeColor(subtleBorder).stroke();
-      doc.fillColor(red).font("Helvetica-Bold").fontSize(11.5).text("ORGANIZATION CONTACT & HELPLINE", 48, 372);
-      doc.fillColor("#1e293b").font("Helvetica").fontSize(10).text(
+      // Bottom Row on Reverse Side: 1. Organization Details (Left), 2. Secretary Signature (Center), 3. Hologram Seal (Right)
+      // 1. Organization Contact & Helpline Card (Left)
+      const cBoxX = 36, cBoxY = 345, cBoxW = 330, cBoxH = 132;
+      doc.roundedRect(cBoxX, cBoxY, cBoxW, cBoxH, 6).lineWidth(1).strokeColor(subtleBorder).stroke();
+      doc.fillColor(red).font("Helvetica-Bold").fontSize(10.5).text("ORGANIZATION CONTACT & HELPLINE", cBoxX + 12, cBoxY + 8, { width: cBoxW - 24 });
+      doc.fillColor("#1e293b").font("Helvetica").fontSize(8.5).text(
         "AGNI RURAL WELFARE SOCIETY · Govt Regd No: S/1L/55059\n" +
         "Address: Sonarpur, Baruipur Sub-Division, South 24 Parganas, Kolkata, West Bengal\n" +
-        "Helpline: +91 9433834013 · Email: contact@agniruralwelfare.org · Web: agniruralwelfare.org",
-        48, 392, { width: 546, lineGap: 3.5 }
+        "Helpline: +91 9433834013 · Email: contact@agniruralwelfare.org\n" +
+        "Web: https://agniruralwelfare.org",
+        cBoxX + 12, cBoxY + 24, { width: cBoxW - 24, lineGap: 3 }
       );
-      doc.fillColor("#842029").font("Helvetica-Bold").fontSize(8.5).text(
+      doc.fillColor("#842029").font("Helvetica-Bold").fontSize(7.5).text(
         "Notice: This identity card remains the property of Agni Rural Welfare Society. If found, please return to the address above.",
-        48, 452, { width: 546 }
+        cBoxX + 12, cBoxY + 104, { width: cBoxW - 24 }
       );
 
-      // QR Code container on right side
-      const qrBoxX = 630, qrBoxY = 82, qrBoxW = 132, qrBoxH = 200;
-      doc.roundedRect(qrBoxX, qrBoxY, qrBoxW, qrBoxH, 6).lineWidth(1).strokeColor(subtleBorder).stroke();
-      doc.fillColor(green).font("Helvetica-Bold").fontSize(11).text("PUBLIC VERIFICATION", qrBoxX, qrBoxY + 12, { width: qrBoxW, align: "center" });
-      doc.image(qrBuffer, qrBoxX + 16, qrBoxY + 32, { width: 100 });
-      doc.fillColor("#475569").font("Helvetica").fontSize(8.5).text("Scan with any camera or QR app to verify authenticity on official portal.", qrBoxX + 8, qrBoxY + 140, { width: qrBoxW - 16, align: "center", lineGap: 2 });
+      // 2. AUTHORIZED SECRETARY SIGNATURE BOX (Center) - Official Authorized Signature Section
+      const sigBoxX = 376, sigBoxY = 345, sigBoxW = 236, sigBoxH = 132;
+      doc.roundedRect(sigBoxX, sigBoxY, sigBoxW, sigBoxH, 6).lineWidth(1.2).strokeColor(theme.color).stroke();
+      doc.fillColor(theme.color).font("Helvetica-Bold").fontSize(9.5).text("AUTHORIZED SIGNATURE", sigBoxX, sigBoxY + 8, { width: sigBoxW, align: "center", characterSpacing: 0.5 });
 
-      // Hologram / Security Seal Box
-      const holoBoxY = qrBoxY + qrBoxH + 14;
-      doc.roundedRect(qrBoxX, holoBoxY, qrBoxW, 76, 6).lineWidth(1).strokeColor(green).stroke();
-      doc.fillColor(green).font("Helvetica-Bold").fontSize(10).text("OFFICIAL CREDENTIAL", qrBoxX, holoBoxY + 12, { width: qrBoxW, align: "center" });
-      doc.fillColor("#64748b").font("Helvetica").fontSize(8.5).text("Authorized Digital Issuance\nAgni Rural Welfare Society", qrBoxX, holoBoxY + 30, { width: qrBoxW, align: "center", lineGap: 2 });
+      // Embed Official Secretary Signature or designated signature placeholder
+      let signatureRendered = false;
+      try {
+        if (fs.existsSync(signaturePath)) {
+          doc.image(signaturePath, sigBoxX + 43, sigBoxY + 22, { fit: [150, 48], align: "center", valign: "center" });
+          signatureRendered = true;
+        }
+      } catch {}
+
+      if (!signatureRendered) {
+        doc.save().strokeColor("#94a3b8").lineWidth(0.8).dash(3, { space: 3 }).moveTo(sigBoxX + 24, sigBoxY + 54).lineTo(sigBoxX + sigBoxW - 24, sigBoxY + 54).stroke().restore();
+        doc.fillColor("#64748b").font("Helvetica-Oblique").fontSize(8).text("( Authorized Secretary Signature )", sigBoxX, sigBoxY + 58, { width: sigBoxW, align: "center" });
+      }
+
+      // Signature baseline divider
+      doc.save().lineWidth(0.8).strokeColor("#4a5568").moveTo(sigBoxX + 28, sigBoxY + 76).lineTo(sigBoxX + sigBoxW - 28, sigBoxY + 76).stroke().restore();
+
+      // Secretary Title & Organization
+      doc.fillColor("#0f172a").font("Helvetica-Bold").fontSize(11).text("Secretary", sigBoxX, sigBoxY + 81, { width: sigBoxW, align: "center" });
+      doc.fillColor("#334155").font("Helvetica-Bold").fontSize(8.5).text(brandName.toUpperCase(), sigBoxX, sigBoxY + 96, { width: sigBoxW, align: "center" });
+      doc.fillColor("#64748b").font("Helvetica").fontSize(7.5).text("Govt. Regd. Verified Signatory", sigBoxX, sigBoxY + 110, { width: sigBoxW, align: "center" });
+
+      // 3. Top Right: QR Code for Verification
+      const qrBoxX = 622, qrBoxY = 82, qrBoxW = 142, qrBoxH = 248;
+      doc.roundedRect(qrBoxX, qrBoxY, qrBoxW, qrBoxH, 6).lineWidth(1).strokeColor(subtleBorder).stroke();
+      doc.fillColor(theme.color).font("Helvetica-Bold").fontSize(10).text("PUBLIC VERIFICATION", qrBoxX, qrBoxY + 10, { width: qrBoxW, align: "center" });
+      doc.image(qrBuffer, qrBoxX + 16, qrBoxY + 28, { width: 110 });
+      doc.fillColor("#475569").font("Helvetica").fontSize(8).text("Scan with any camera or QR app to verify authenticity on official portal.", qrBoxX + 8, qrBoxY + 155, { width: qrBoxW - 16, align: "center", lineGap: 2 });
+      doc.fillColor("#0f766e").font("Helvetica-Bold").fontSize(8).text("VERIFIED ACTIVE", qrBoxX, qrBoxY + 225, { width: qrBoxW, align: "center" });
+
+      // 4. Bottom Right: Official Hologram / Security Seal Box
+      const holoBoxY = 345, holoBoxW = 142, holoBoxH = 132;
+      doc.roundedRect(qrBoxX, holoBoxY, holoBoxW, holoBoxH, 6).lineWidth(1).strokeColor(theme.color).stroke();
+      doc.fillColor(theme.color).font("Helvetica-Bold").fontSize(9.5).text("OFFICIAL CREDENTIAL", qrBoxX, holoBoxY + 10, { width: holoBoxW, align: "center" });
+      doc.fillColor("#1e293b").font("Helvetica-Bold").fontSize(8.5).text("AGNI RURAL WELFARE", qrBoxX, holoBoxY + 32, { width: holoBoxW, align: "center" });
+      doc.fillColor("#64748b").font("Helvetica").fontSize(7.5).text("Authorized Digital Issuance\nGovt Regd No: S/1L/55059\nSecure Holographic Seal", qrBoxX + 8, holoBoxY + 50, { width: holoBoxW - 16, align: "center", lineGap: 3 });
+      doc.fillColor("#0a5c53").font("Helvetica-Bold").fontSize(7.5).text("★ SECURE VERIFIED ★", qrBoxX, holoBoxY + 112, { width: holoBoxW, align: "center" });
 
       doc.end();
     } catch (err) {

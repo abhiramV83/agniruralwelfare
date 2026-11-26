@@ -365,13 +365,13 @@
           <div class="member-photo-grid">
             <div class="member-photo-box">
               <div class="photo-icon">📷</div><h4>Color Stamp Size Photograph</h4><p>Required</p>
-              <input type="file" name="memberPhoto" accept="image/*" required onchange="previewMemberPhoto(event)">
+              <input type="file" name="memberPhoto" accept="*/*" required onchange="previewMemberPhoto(event)">
               <img id="memberPhotoPreview" class="member-photo-preview" alt="Photograph preview">
             </div>
             <div class="document-list">
               <h4>Required Documents</h4>
               <ol><li>Age Proof, Address Proof & Identity Proof: Aadhar Card & PAN Card</li><li>4 Copy Stamp Size Photo</li><li>Bank Account Details</li></ol>
-              <label class="document-upload">Upload supporting documents<input type="file" name="supportingDocuments" multiple accept=".pdf,.jpg,.jpeg,.png"></label>
+              <label class="document-upload">Upload supporting documents<input type="file" name="supportingDocuments" multiple accept="*/*"></label>
             </div>
           </div>
         </div>
@@ -386,7 +386,7 @@
               </div>
               <label class="signature-file-btn">
                 📎 Add Applicant Signature
-                <input type="file" name="applicantSignature" accept="image/*,.pdf" required onchange="previewSignature(event,'applicantSignaturePreview','applicantSignaturePlaceholder')">
+                <input type="file" name="applicantSignature" accept="*/*" required onchange="previewSignature(event,'applicantSignaturePreview','applicantSignaturePlaceholder')">
               </label>
               <span class="signature-label">Signature of the Applicant</span>
               <small>Upload a clear signature image or PDF</small>
@@ -440,7 +440,11 @@
             </div>
             <div class="payment-detail-row">
               <span class="payment-detail-label">Registration Type:</span>
-              <strong class="payment-detail-val">Active Member (Agni Sena)</strong>
+              <strong class="payment-detail-val">MEMBER</strong>
+            </div>
+            <div class="payment-detail-row">
+              <span class="payment-detail-label">Submission Date &amp; Time (IST):</span>
+              <strong class="payment-detail-val" id="memberSummaryTime">—</strong>
             </div>
             <div class="payment-detail-row highlight-row">
               <span class="payment-detail-label">Configured Fee:</span>
@@ -539,10 +543,10 @@
             <div class="cadet-section">
               <div class="cadet-section-title"><span>05</span> Photograph & Required Documents</div>
               <div class="cadet-upload-grid">
-                <div class="cadet-upload-card"><h4>📷 Cadet Photograph</h4><p>Upload a recent stamp-size photograph.</p><input type="file" name="cadetPhoto" accept="image/*" required></div>
-                <div class="cadet-upload-card"><h4>📄 Education Qualification Proof</h4><p>Upload a clear copy of the education proof.</p><input type="file" name="educationProof" accept=".pdf,.jpg,.jpeg,.png" required></div>
-                <div class="cadet-upload-card"><h4>🪪 Cadet Aadhaar Card</h4><p>Upload Aadhaar card copy.</p><input type="file" name="cadetAadhaarFile" accept=".pdf,.jpg,.jpeg,.png" required></div>
-                <div class="cadet-upload-card"><h4>🪪 Guardian Aadhaar Card</h4><p>Upload guardian Aadhaar card copy.</p><input type="file" name="guardianAadhaarFile" accept=".pdf,.jpg,.jpeg,.png" required></div>
+                <div class="cadet-upload-card"><h4>📷 Cadet Photograph</h4><p>Upload a recent stamp-size photograph.</p><input type="file" name="cadetPhoto" accept="*/*" required></div>
+                <div class="cadet-upload-card"><h4>📄 Education Qualification Proof</h4><p>Upload a clear copy of the education proof.</p><input type="file" name="educationProof" accept="*/*" required></div>
+                <div class="cadet-upload-card"><h4>🪪 Cadet Aadhaar Card</h4><p>Upload Aadhaar card copy.</p><input type="file" name="cadetAadhaarFile" accept="*/*" required></div>
+                <div class="cadet-upload-card"><h4>🪪 Guardian Aadhaar Card</h4><p>Upload guardian Aadhaar card copy.</p><input type="file" name="guardianAadhaarFile" accept="*/*" required></div>
               </div>
               <div class="cadet-note"><strong>Required documents from the source form:</strong> Education qualification proof, Aadhaar Card and 2 stamp-size photographs for the applicant; Aadhaar Card for the guardian.</div>
             </div>
@@ -554,8 +558,8 @@
               <p class="cadet-declaration"><strong>24.</strong> I understand the enrollment and activity conditions stated by ARWS regarding training camps, courses, travel and other ARWS events.</p>
               <p class="cadet-declaration"><strong>25.</strong> I promise to bind myself according to the applicable laws, rules and regulations.</p>
               <div class="cadet-signatures">
-                <div class="cadet-signature-card"><div class="cadet-signature-preview"><span id="guardianSigText">Guardian signature preview</span><img id="guardianSigPreview" alt="Guardian signature"></div><input type="file" name="guardianSignature" accept="image/*" required onchange="previewCadetSignature(event,'guardianSigPreview','guardianSigText')"><small>Signature of Guardian</small></div>
-                <div class="cadet-signature-card"><div class="cadet-signature-preview"><span id="cadetSigText">Cadet signature preview</span><img id="cadetSigPreview" alt="Cadet signature"></div><input type="file" name="cadetSignature" accept="image/*" required onchange="previewCadetSignature(event,'cadetSigPreview','cadetSigText')"><small>Signature of Candidate</small></div>
+                <div class="cadet-signature-card"><div class="cadet-signature-preview"><span id="guardianSigText">Guardian signature preview</span><img id="guardianSigPreview" alt="Guardian signature"></div><input type="file" name="guardianSignature" accept="*/*" required onchange="previewCadetSignature(event,'guardianSigPreview','guardianSigText')"><small>Signature of Guardian</small></div>
+                <div class="cadet-signature-card"><div class="cadet-signature-preview"><span id="cadetSigText">Cadet signature preview</span><img id="cadetSigPreview" alt="Cadet signature"></div><input type="file" name="cadetSignature" accept="*/*" required onchange="previewCadetSignature(event,'cadetSigPreview','cadetSigText')"><small>Signature of Candidate</small></div>
               </div>
               <div class="cadet-grid" style="margin-top:14px"><div class="cadet-field"><label>Place *</label><input type="text" name="declarationPlace" required></div><div class="cadet-field"><label>Date *</label><input type="date" name="declarationDate" required></div></div>
             </div>
@@ -587,8 +591,12 @@
               <p>Your Senior &amp; Junior Division/Wing Cadet Enrollment Form has been submitted successfully to the Administrator Portal for verification.</p>
               <div class="member-payment-details-card">
                 <div class="payment-detail-row">
-                  <span class="payment-detail-label">Form Type:</span>
-                  <strong class="payment-detail-val">Cadet Enrollment (Senior &amp; Junior Division/Wing)</strong>
+                  <span class="payment-detail-label">Registration Type:</span>
+                  <strong class="payment-detail-val">CADET</strong>
+                </div>
+                <div class="payment-detail-row">
+                  <span class="payment-detail-label">Submission Date &amp; Time (IST):</span>
+                  <strong class="payment-detail-val" id="cadetSummaryTime">—</strong>
                 </div>
                 <div class="payment-detail-row">
                   <span class="payment-detail-label">Reference Number:</span>
@@ -643,7 +651,7 @@
         <div class="program-section"><div class="program-section-title"><span>04</span> Emergency Contact & Documents</div><div class="program-grid">
           <div class="program-field"><label>Emergency Contact Name *</label><input name="emergencyName" required></div><div class="program-field"><label>Relationship *</label><input name="relationship" required></div><div class="program-field"><label>Emergency Contact Number *</label><input type="tel" name="emergencyPhone" required></div>
           <div class="program-field"><label>How did you hear about us? <small>(Optional)</small></label><select name="source"><option value="">Select</option><option>Website</option><option>Social Media</option><option>Friend / Family</option><option>College / Institution</option><option>Other</option></select></div>
-          <div class="program-field full"><div class="program-upload-grid"><div class="program-upload-card"><h4>📷 Photograph</h4><p>Optional recent profile photograph.</p><input type="file" name="photo" accept="image/*"></div><div class="program-upload-card"><h4>📄 Supporting Document</h4><p>Optional résumé, certificate or relevant document.</p><input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png"></div></div></div>
+          <div class="program-field full"><div class="program-upload-grid"><div class="program-upload-card"><h4>📷 Photograph</h4><p>Optional recent profile photograph.</p><input type="file" name="photo" accept="*/*"></div><div class="program-upload-card"><h4>📄 Supporting Document</h4><p>Optional résumé, certificate or relevant document.</p><input type="file" name="document" accept="*/*"></div></div></div>
         </div></div>
         <div class="program-section"><div class="program-section-title"><span>05</span> Declaration & Confirmation</div><label class="program-agreement"><input type="checkbox" required> I confirm that the information provided is true and I agree to follow the safety, discipline and volunteer guidelines of Agni Rural Welfare Society.</label><div class="program-note">After submission, your volunteer application can be reviewed by the organization before a suitable role or activity is assigned.</div></div>
         <div id="volunteerFormSuccess" class="program-success">✓ Volunteer registration submitted successfully.</div>
@@ -665,8 +673,12 @@
           <p>Your Volunteer Registration Form has been submitted successfully to the Administrator Portal for community service verification.</p>
           <div class="member-payment-details-card">
             <div class="payment-detail-row">
-              <span class="payment-detail-label">Form Type:</span>
-              <strong class="payment-detail-val">Volunteer Registration</strong>
+              <span class="payment-detail-label">Registration Type:</span>
+              <strong class="payment-detail-val">VOLUNTEER</strong>
+            </div>
+            <div class="payment-detail-row">
+              <span class="payment-detail-label">Submission Date &amp; Time (IST):</span>
+              <strong class="payment-detail-val" id="volunteerSummaryTime">—</strong>
             </div>
             <div class="payment-detail-row">
               <span class="payment-detail-label">Reference Number:</span>
@@ -708,7 +720,7 @@
         </div></div>
         <div class="program-section"><div class="program-section-title"><span>04</span> Skills, Projects & Supporting Documents</div><div class="program-grid">
           <div class="program-field"><label>Technical / Professional Skills *</label><input name="skills" required placeholder="e.g. HTML, CSS, communication, research"></div><div class="program-field"><label>Portfolio / LinkedIn / GitHub Link <small>(Optional)</small></label><input type="url" name="portfolio" placeholder="https://"></div><div class="program-field full"><label>Relevant Coursework, Project or Experience *</label><textarea name="project" required placeholder="Describe a project, coursework, volunteer work or experience relevant to this internship"></textarea></div><div class="program-field full"><label>Why are you interested in this internship? *</label><textarea name="motivation" required></textarea></div>
-          <div class="program-field full"><div class="program-upload-grid"><div class="program-upload-card"><h4>📄 Résumé / CV *</h4><p>Upload your current résumé or CV.</p><input type="file" name="resume" accept=".pdf,.doc,.docx" required></div><div class="program-upload-card"><h4>🗂 Work Sample / Certificate</h4><p>Optional portfolio sample, certificate or supporting document.</p><input type="file" name="workSample" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></div></div></div>
+          <div class="program-field full"><div class="program-upload-grid"><div class="program-upload-card"><h4>📄 Résumé / CV *</h4><p>Upload your current résumé or CV.</p><input type="file" name="resume" accept="*/*" required></div><div class="program-upload-card"><h4>🗂 Work Sample / Certificate</h4><p>Optional portfolio sample, certificate or supporting document.</p><input type="file" name="workSample" accept="*/*"></div></div></div>
         </div></div>
         <div class="program-section"><div class="program-section-title"><span>05</span> Reference & Final Declaration</div><div class="program-grid"><div class="program-field"><label>Reference Name <small>(Optional)</small></label><input name="referenceName"></div><div class="program-field"><label>Reference Email / Phone <small>(Optional)</small></label><input name="referenceContact"></div></div><label class="program-agreement"><input type="checkbox" required> I confirm that the information and documents provided are accurate and I agree that Agni Rural Welfare Society may review my application for internship selection and communication.</label><div class="program-note">Internship applications focus on education, skills, project experience, availability and learning goals. Selection and assignment may depend on program requirements and available opportunities.</div></div>
         <div id="internFormSuccess" class="program-success">✓ Internship application submitted successfully.</div>
@@ -730,8 +742,12 @@
           <p>Your Internship &amp; Alumni Application Form has been submitted successfully to the Administrator Portal for evaluation and mentorship matching.</p>
           <div class="member-payment-details-card">
             <div class="payment-detail-row">
-              <span class="payment-detail-label">Form Type:</span>
-              <strong class="payment-detail-val">Internship Application</strong>
+              <span class="payment-detail-label">Registration Type:</span>
+              <strong class="payment-detail-val">ALUMNI &amp; INTERN</strong>
+            </div>
+            <div class="payment-detail-row">
+              <span class="payment-detail-label">Submission Date &amp; Time (IST):</span>
+              <strong class="payment-detail-val" id="internSummaryTime">—</strong>
             </div>
             <div class="payment-detail-row">
               <span class="payment-detail-label">Reference Number:</span>

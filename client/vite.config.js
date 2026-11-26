@@ -4,12 +4,14 @@ export default defineConfig({
   plugins: [react()],
   build: {
     sourcemap: false,
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks: {
           react: ["react", "react-dom", "react-router-dom"],
           motion: ["framer-motion"],
           forms: ["react-hook-form", "@hookform/resolvers/zod", "zod"],
+          icons: ["lucide-react"],
         },
       },
     },

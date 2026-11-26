@@ -23,7 +23,7 @@ export const publicUser = (u) => ({
 export function authMiddleware(cfg) {
   return async (req, res, next) => {
     try {
-      const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+      const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] || req.query.token;
       if (!token) return res.status(401).json({ message: "Please sign in." });
       const claims = jwt.verify(token, cfg.secret, {
         algorithms: ["HS256"],

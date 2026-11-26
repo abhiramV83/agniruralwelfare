@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import {
   Routes,
   Route,
@@ -7,38 +7,36 @@ import {
   useLocation,
   Navigate,
 } from "react-router-dom";
-import { Menu, X, ArrowUpRight, ChevronDown, Heart, Sun, Moon, House, Building2, Images, UsersRound, BriefcaseBusiness, MessageSquare, FileText, HandHeart, HandHelping, LogIn, UserPlus, ShieldCheck, UserCheck, Shield, Activity, Droplets, HeartHandshake, Sprout, Lock, Scale, Sparkles } from "lucide-react";
+import { Menu, X, ArrowUpRight, ChevronDown, Heart, Sun, Moon, House, Building2, Landmark, Images, UsersRound, BriefcaseBusiness, MessageSquare, FileText, HandHeart, HandHelping, LogIn, UserPlus, ShieldCheck, UserCheck, Shield, Activity, Droplets, HeartHandshake, Sprout, Lock, Scale, Sparkles } from "lucide-react";
 import { AiLoginIcon, AiRegisterIcon, AiAdminIcon, AdvancedAiLogo } from "./AiIcons";
 import { copy as c, Action, replaceSiteCopy } from "./components";
 import { subscribeSession, refreshSession, api, setSession } from "./api";
-import {
-  Home,
-  About,
-  Volunteer,
-  GalleryPage,
-  Membership,
-  Documentation,
-  Supporters,
-  Contact,
-  ComingSoon,
-} from "./pages";
-import {
-  AuthPage,
-  Donate,
-  InternshipForm,
-  Enrollment,
-  Member,
-  Verify,
-  Admin,
-} from "./workflows";
+import { Home, About } from "./pages";
+
+// Route-level code splitting: heavy pages load on-demand for lightning-fast initial page load
+const GalleryPage = React.lazy(() => import("./pages").then((m) => ({ default: m.GalleryPage })));
+const Volunteer = React.lazy(() => import("./pages").then((m) => ({ default: m.Volunteer })));
+const Membership = React.lazy(() => import("./pages").then((m) => ({ default: m.Membership })));
+const Documentation = React.lazy(() => import("./pages").then((m) => ({ default: m.Documentation })));
+const Supporters = React.lazy(() => import("./pages").then((m) => ({ default: m.Supporters })));
+const Contact = React.lazy(() => import("./pages").then((m) => ({ default: m.Contact })));
+const ComingSoon = React.lazy(() => import("./pages").then((m) => ({ default: m.ComingSoon })));
+
+const AuthPage = React.lazy(() => import("./workflows").then((m) => ({ default: m.AuthPage })));
+const Donate = React.lazy(() => import("./workflows").then((m) => ({ default: m.Donate })));
+const InternshipForm = React.lazy(() => import("./workflows").then((m) => ({ default: m.InternshipForm })));
+const Enrollment = React.lazy(() => import("./workflows").then((m) => ({ default: m.Enrollment })));
+const Member = React.lazy(() => import("./workflows").then((m) => ({ default: m.Member })));
+const Verify = React.lazy(() => import("./workflows").then((m) => ({ default: m.Verify })));
+const Admin = React.lazy(() => import("./workflows").then((m) => ({ default: m.Admin })));
+const EpfoModule = React.lazy(() => import("./EpfoModule").then((m) => ({ default: m.EpfoModule })));
 import { AuthContext, useAuth } from "./auth-context";
 import { ToastProvider } from "./toast-context";
 import { AiNgoAssistant } from "./components/AiNgoAssistant";
 import { getCurrentTheme, applyThemeToDOM, getCurrentSubthemeMode, setSubthemeMode } from "./theme-manager";
 import { TopGreetingBanner } from "./time-greeting";
 import { FestiveBanner } from "./components/FestivalDecorations";
-import { SeasonalIndicatorChip } from "./components/SeasonalAccents";
-import { SeasonalThemeProvider, SeasonalThemePill } from "./themes";
+import { SeasonalThemeProvider } from "./themes";
 import "./content/seasonal-festive.css";
 const navIcons = {
   "/": House,
@@ -103,27 +101,35 @@ export default function App() {
     [loading, setLoading] = useState(true),
     [menu, setMenu] = useState(false),
     [loginDropdownOpen, setLoginDropdownOpen] = useState(false),
+    [donateDropdownOpen, setDonateDropdownOpen] = useState(false),
     [currentTheme, setCurrentTheme] = useState(() => getCurrentTheme()),
     [subthemeMode, setSubthemeModeState] = useState(() => getCurrentSubthemeMode(currentTheme?.mode)),
     [, setContentVersion] = useState(0);
   const location = useLocation();
   const loginDropdownRef = React.useRef(null);
+  const donateDropdownRef = React.useRef(null);
 
   const handleSubthemeChange = (mode) => {
     const nextMode = setSubthemeMode(mode);
     setSubthemeModeState(nextMode);
   };
 
-  // Close Login dropdown on outside click, Escape key, or route navigation
+  // Close Login & Donate dropdowns on outside click, Escape key, or route navigation
   useEffect(() => {
-    if (!loginDropdownOpen) return;
+    if (!loginDropdownOpen && !donateDropdownOpen) return;
     const handleOutsideClick = (e) => {
       if (loginDropdownRef.current && !loginDropdownRef.current.contains(e.target)) {
         setLoginDropdownOpen(false);
       }
+      if (donateDropdownRef.current && !donateDropdownRef.current.contains(e.target)) {
+        setDonateDropdownOpen(false);
+      }
     };
     const handleEscape = (e) => {
-      if (e.key === "Escape") setLoginDropdownOpen(false);
+      if (e.key === "Escape") {
+        setLoginDropdownOpen(false);
+        setDonateDropdownOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleOutsideClick);
     document.addEventListener("keydown", handleEscape);
@@ -131,32 +137,45 @@ export default function App() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [loginDropdownOpen]);
+  }, [loginDropdownOpen, donateDropdownOpen]);
 
   useEffect(() => {
     setLoginDropdownOpen(false);
+    setDonateDropdownOpen(false);
   }, [location.pathname]);
   const primaryLinks = [
     { label: "Home", to: "/" },
     { label: "About", to: "/about" },
-    { label: "Activities", to: "/gallery" },
+    { label: "Gallery", to: "/gallery" },
     { label: "Membership", to: "/membership" },
-    { label: "Jobs & Internships", to: "/jobs" },
+    { label: "Volunteer", to: "/volunteer" },
+    { label: "Jobs", to: "/jobs" },
     { label: "Contact", to: "/contact" },
   ];
   const moreLinks = [
     { label: "Documentation", to: "/documentation" },
     { label: "Supporters", to: "/supporters" },
-    { label: "Volunteer", to: "/volunteer" },
   ];
   const [scrolled, setScrolled] = useState(false);
   const [sectionFocus, setSectionFocus] = useState(location.pathname);
   const [footerVisible, setFooterVisible] = useState(false);
-  const mobileDonateHidden = footerVisible || ["/donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship"].includes(location.pathname);
+  const mobileDonateHidden = footerVisible || location.pathname.startsWith("/epfo") || ["/donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship"].includes(location.pathname);
   useEffect(() => {
     let live = true;
-    api("/site-content").then(({ content }) => {
+    try {
+      const cached = sessionStorage.getItem("agni_site_content_cache");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.content) {
+          replaceSiteCopy(parsed.content);
+        }
+      }
+    } catch {}
+    api("/site-content").then(({ content, updatedAt }) => {
       if (!live || !content) return;
+      try {
+        sessionStorage.setItem("agni_site_content_cache", JSON.stringify({ content, updatedAt }));
+      } catch {}
       replaceSiteCopy(content);
       setContentVersion((version) => version + 1);
     }).catch(() => {});
@@ -261,16 +280,6 @@ export default function App() {
             <img src="/assets/logo.png" alt="" />
             <span>{c.brand.name}</span>
           </Link>
-          <button
-            className="icon-button menu-button"
-            aria-label={c.demo.menu}
-            aria-expanded={menu}
-            aria-controls="primary-nav"
-            onClick={() => setMenu(!menu)}
-          >
-            {menu ? <X /> : <Menu />}
-            <span className="sr-only">{menu ? "Close menu" : "Open menu"}</span>
-          </button>
           <nav
             id="primary-nav"
             className={menu ? "open" : ""}
@@ -323,10 +332,6 @@ export default function App() {
               </div>
             </details>
             <div className="mobile-nav-actions">
-              <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "8px" }}>
-                <SeasonalThemePill />
-                <SeasonalIndicatorChip />
-              </div>
               <div className="subtheme-toggle-cluster mobile-subtheme-cluster" role="group" aria-label="Theme mode: Light or Dark">
                 <button
                   type="button"
@@ -376,15 +381,19 @@ export default function App() {
                   </Link>
                 </div>
               )}
-              <Link className="button donate-btn" to="/donate" onClick={() => setMenu(false)}>
-                <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
-                <span>Donate</span>
-              </Link>
+              <div className="mobile-nav-donate-block">
+                <Link className="button donate-btn" to="/donate" onClick={() => setMenu(false)}>
+                  <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
+                  <span>Donate Now</span>
+                </Link>
+                <Link className="button secondary epfo-drawer-btn" to="/epfo" onClick={() => setMenu(false)}>
+                  <Landmark size={15} className="epfo-icon" aria-hidden="true" />
+                  <span>EPFO &amp; Employee PF</span>
+                </Link>
+              </div>
             </div>
           </nav>
           <div className="header-actions">
-            <SeasonalThemePill />
-            <SeasonalIndicatorChip />
             <div className="subtheme-toggle-cluster" role="group" aria-label="Theme mode: Light or Dark">
               <button
                 type="button"
@@ -521,67 +530,136 @@ export default function App() {
                 )}
               </div>
             )}
-            <Link className="button donate-action-btn" to="/donate" aria-label="Support our mission – Donate">
-              <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
+            {/* Donate & EPFO Dropdown beside Login */}
+            <div className="donate-dropdown-wrapper" ref={donateDropdownRef}>
+              <button
+                type="button"
+                className={`button donate-action-btn donate-dropdown-toggle${donateDropdownOpen ? " active" : ""}`}
+                onClick={() => setDonateDropdownOpen((v) => !v)}
+                aria-expanded={donateDropdownOpen}
+                aria-haspopup="true"
+                aria-label="Donation and EPFO options"
+              >
+                <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
+                <span>Donate</span>
+                <ChevronDown size={13} className={`dropdown-caret${donateDropdownOpen ? " rotate" : ""}`} aria-hidden="true" />
+              </button>
+              {donateDropdownOpen && (
+                <div className="login-dropdown-menu donate-dropdown-menu" role="menu">
+                  <Link
+                    to="/donate"
+                    className={`login-dropdown-item${location.pathname === "/donate" ? " current" : ""}`}
+                    role="menuitem"
+                    onClick={() => setDonateDropdownOpen(false)}
+                  >
+                    <span className="dropdown-ai-icon-pill donate-pill">
+                      <Heart size={18} aria-hidden="true" />
+                    </span>
+                    <div className="dropdown-item-details">
+                      <span className="dropdown-item-label">Donate Now</span>
+                      <span className="dropdown-item-hint">Support rural welfare &amp; education</span>
+                    </div>
+                  </Link>
+                  <Link
+                    to="/epfo"
+                    className={`login-dropdown-item${location.pathname.startsWith("/epfo") ? " current" : ""}`}
+                    role="menuitem"
+                    onClick={() => setDonateDropdownOpen(false)}
+                  >
+                    <span className="dropdown-ai-icon-pill epfo-pill">
+                      <Landmark size={18} aria-hidden="true" />
+                    </span>
+                    <div className="dropdown-item-details">
+                      <span className="dropdown-item-label">EPFO &amp; Employee PF</span>
+                      <span className="dropdown-item-hint">Employee PF &amp; EPFO assistance portal</span>
+                    </div>
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="header-mobile-right">
+            <Link className="button donate-action-btn mobile-header-donate" to="/donate" aria-label="Support our mission – Donate">
+              <Heart size={15} className="donate-heart-icon" aria-hidden="true" />
               <span>Donate</span>
             </Link>
+            <button
+              className="icon-button menu-button"
+              aria-label={c.demo.menu}
+              aria-expanded={menu}
+              aria-controls="primary-nav"
+              onClick={() => setMenu(!menu)}
+            >
+              {menu ? <X /> : <Menu />}
+              <span className="sr-only">{menu ? "Close menu" : "Open menu"}</span>
+            </button>
           </div>
         </div>
       </header>
       <main id="main" tabIndex={-1}>
         <Boundary>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/gallery" element={<GalleryPage />} />
-            <Route path="/jobs" element={<ComingSoon />} />
-            <Route path="/documentation" element={<Documentation />} />
-            <Route path="/membership" element={<Membership />} />
-            <Route path="/volunteer" element={<Volunteer />} />
-            <Route path="/supporters" element={<Supporters />} />
-            <Route path="/donate" element={<Donate />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/login" element={<AuthPage />} />
-            <Route
-              path="/register"
-              element={<AuthPage initialTab="Register" />}
-            />
-            <Route
-              path="/admin/login"
-              element={<AuthPage initialTab="Admin" />}
-            />
-            <Route path="/internship" element={<InternshipForm />} />
-            <Route
-              path="/enroll"
-              element={<Protected><Enrollment /></Protected>}
-            />
-            <Route
-              path="/member"
-              element={
-                <Protected>
-                  <Member />
-                </Protected>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <Protected admin>
-                  <Admin />
-                </Protected>
-              }
-            />
-            <Route path="/verify/:id" element={<Verify />} />
-            <Route
-              path="*"
-              element={
-                <div className="container page">
-                  <h1>{c.demo.notFound}</h1>
-                  <Action to="/">{c.demo.home}</Action>
-                </div>
-              }
-            />
-          </Routes>
+          <Suspense
+            fallback={
+              <div className="container page" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <div className="spin-loader" /> Loading...
+              </div>
+            }
+          >
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/gallery" element={<GalleryPage />} />
+              <Route path="/jobs" element={<ComingSoon />} />
+              <Route path="/documentation" element={<Documentation />} />
+              <Route path="/membership" element={<Membership />} />
+              <Route path="/volunteer" element={<Volunteer />} />
+              <Route path="/supporters" element={<Supporters />} />
+              <Route path="/donate" element={<Donate />} />
+              <Route path="/epfo" element={<EpfoModule />} />
+              <Route path="/epfo/*" element={<EpfoModule />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/login" element={<AuthPage />} />
+              <Route
+                path="/register"
+                element={<AuthPage initialTab="Register" />}
+              />
+              <Route
+                path="/admin/login"
+                element={<AuthPage initialTab="Admin" />}
+              />
+              <Route path="/internship" element={<InternshipForm />} />
+              <Route
+                path="/enroll"
+                element={<Protected><Enrollment /></Protected>}
+              />
+              <Route
+                path="/member"
+                element={
+                  <Protected>
+                    <Member />
+                  </Protected>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <Protected admin>
+                    <Admin />
+                  </Protected>
+                }
+              />
+              <Route path="/verify/:id" element={<Verify />} />
+              <Route
+                path="*"
+                element={
+                  <div className="container page">
+                    <h1>{c.demo.notFound}</h1>
+                    <Action to="/">{c.demo.home}</Action>
+                  </div>
+                }
+              />
+            </Routes>
+          </Suspense>
         </Boundary>
       </main>
       <footer className="site-footer">

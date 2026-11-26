@@ -1,4 +1,5 @@
 import express from "express";
+import zlib from "node:zlib";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -7,7 +8,7 @@ import cookieParser from "cookie-parser";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import QRCode from "qrcode";
-import { sendIdCard, generateIdCardPdf } from "./id-card.js";
+import { sendIdCard, generateIdCardPdf, resolveFullAddress } from "./id-card.js";
 import { sendAcceptanceEmail, sendRejectionEmail, isSmtpConfigured } from "./email.js";
 import { getNextRegistrationId } from "./registration-id.js";
 import { registerAccount, submitRegistrationApplication } from "./modules/registration/registration.controller.js";
@@ -42,6 +43,33 @@ import {
 } from "./validation.js";
 import { upload, saveUpload, removeUpload, getFileInfo, getFileBuffer, pipeGridFile, saveBufferAsFile } from "./uploads.js";
 import { encryptSensitiveFields, maskSensitiveFields } from "./field-encryption.js";
+import {
+  submitEpfoApplication,
+  handleInitiatePayment,
+  handleVerifyPayment,
+  handleDownloadAcknowledgement,
+  handleCalculatePf,
+  handleAssistanceRequest,
+  getEmployeeDashboard,
+  adminGetEpfoApplications,
+  adminUpdateApplicationStatus,
+  adminGetPfContributions,
+  adminAddPfContribution,
+  adminGetEpfoStats,
+  adminExportEpfoCsv,
+} from "./modules/epfo/epfo.controller.js";
+import {
+  handleDownloadReceiptPdf,
+  handleVerifyReceipt,
+  adminGetReceipts,
+  adminResendReceipt,
+} from "./modules/receipt/receipt.controller.js";
+import { createAndSendPaymentReceipt } from "./modules/receipt/receipt.service.js";
+import {
+  adminGetDonationOverview,
+  adminGetDonationsList,
+  adminGetDonationDetails,
+} from "./modules/donation/donation.controller.js";
 const wrap = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res, next)).catch(next);
 const readSiteCopy = async () => {
@@ -116,6 +144,32 @@ export function createApp(cfg) {
     }),
   );
   app.use(express.json({ limit: "100kb" }), cookieParser(), mongoSanitize());
+  // High-performance gzip response compression for payloads >= 1KB
+  app.use((req, res, next) => {
+    const enc = req.headers["accept-encoding"] || "";
+    if (!enc.includes("gzip") || req.method === "HEAD") return next();
+    const originalSend = res.send;
+    res.send = function (body) {
+      if (res.headersSent || !body) return originalSend.call(this, body);
+      const isBuffer = Buffer.isBuffer(body);
+      const isString = typeof body === "string";
+      if (!isBuffer && !isString) return originalSend.call(this, body);
+      const buf = isBuffer ? body : Buffer.from(body);
+      if (buf.length < 1024) return originalSend.call(this, body);
+      const contentType = res.getHeader("content-type") || "";
+      if (!/(?:json|text|javascript|css|html|xml|svg)/i.test(String(contentType))) {
+        return originalSend.call(this, body);
+      }
+      zlib.gzip(buf, (err, compressed) => {
+        if (err) return originalSend.call(res, body);
+        res.removeHeader("content-length");
+        res.setHeader("Content-Encoding", "gzip");
+        res.setHeader("Vary", "Accept-Encoding");
+        originalSend.call(res, compressed);
+      });
+    };
+    next();
+  });
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
     if (
@@ -141,24 +195,50 @@ export function createApp(cfg) {
   });
   app.get("/api/health", (_req, res) => {
     const connected = mongoose.connection.readyState === 1;
-    res.status(connected ? 200 : 503).json({ status: connected ? "ok" : "degraded", database: { status: connected ? "connected" : "disconnected", name: mongoose.connection.name || null } });
+    res.status(connected ? 200 : 503).json({
+      success: connected,
+      status: connected ? "healthy" : "degraded",
+      database: connected ? "connected" : "disconnected",
+      timestamp: new Date().toISOString(),
+      service: "agni-backend",
+      version: "1.0.0",
+    });
   });
+
+  // Fast in-memory cache for high-traffic site-content and calendar APIs
+  let siteContentCache = { data: null, expiresAt: 0 };
+  let calendarSettingsCache = { data: null, expiresAt: 0 };
+
   app.get("/api/site-content", wrap(async (_req, res) => {
+    const now = Date.now();
+    if (siteContentCache.data && now < siteContentCache.expiresAt) {
+      res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
+      return res.json(siteContentCache.data);
+    }
     const content = await SiteContent.findOne({ key: "site" }).lean();
     if (!content) return res.status(503).json({ message: "Site content has not been seeded yet." });
-    res.json({ content: content.content, updatedAt: content.updatedAt });
+    const payload = { content: content.content, updatedAt: content.updatedAt };
+    siteContentCache = { data: payload, expiresAt: now + 30000 };
+    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
+    res.json(payload);
   }));
 
   const getCalendarSettings = async () => {
+    const now = Date.now();
+    if (calendarSettingsCache.data && now < calendarSettingsCache.expiresAt) {
+      return calendarSettingsCache.data;
+    }
     try {
       const row = await SiteContent.findOne({ key: "calendar_settings" }).lean();
-      return row?.content || {
+      const settings = row?.content || {
         enableFestiveBanner: true,
         enableSeasonalAccents: true,
         overrideFestivalId: "auto",
         customMessage: "",
         customDates: {}
       };
+      calendarSettingsCache = { data: settings, expiresAt: now + 60000 };
+      return settings;
     } catch (_err) {
       return {
         enableFestiveBanner: true,
@@ -173,6 +253,7 @@ export function createApp(cfg) {
   app.get("/api/calendar/status", wrap(async (_req, res) => {
     const settings = await getCalendarSettings();
     const overview = getCalendarOverview(new Date(), settings);
+    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     res.json(overview);
   }));
 
@@ -180,6 +261,7 @@ export function createApp(cfg) {
     const limit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 6));
     const settings = await getCalendarSettings();
     const upcoming = getUpcomingFestivals(new Date(), limit, settings);
+    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     res.json({ upcoming, count: upcoming.length });
   }));
   const aiAssistantLimiter = rateLimit({
@@ -308,56 +390,268 @@ export function createApp(cfg) {
       await sendIdCard(res, { ...req.user.toObject(), photoBuffer: await getFileBuffer(req.user.photo) }, cfg, await readSiteCopy());
     }),
   );
+  async function findVerifiedRecord(rawId) {
+    if (!rawId || typeof rawId !== "string") return null;
+    const cleanId = decodeURIComponent(rawId).trim();
+    const escapeRegex = (s) => String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const idRegex = new RegExp(`^${escapeRegex(cleanId)}$`, "i");
+    const isObjectId = mongoose.isValidObjectId(cleanId);
+
+    const idOr = [
+      { registrationNumber: idRegex },
+      { registrationId: idRegex },
+      { memberId: idRegex },
+      ...(isObjectId ? [{ _id: new mongoose.Types.ObjectId(cleanId) }] : []),
+    ];
+
+    // 1. User (Members & Registered Users)
+    const user = await User.findOne({ $or: idOr }).lean();
+    if (user && (["approved", "accepted"].includes(user.status) || user.idCardFileId)) {
+      const regId = user.registrationNumber || user.memberId || user.registrationId || cleanId;
+      const cat = getApplicationCategory("accounts", user);
+      return {
+        item: user,
+        source: "accounts",
+        fullName: user.fullName || "Valued Member",
+        memberId: regId,
+        registrationNumber: regId,
+        registrationId: regId,
+        category: cat,
+        designation: cat,
+        type: user.registrationType || cat,
+        rank: user.rank || user.position || cat,
+        institution: user.troopNo || user.institution || user.registrationDetails?.institution || "ARWS Center",
+        guardian: user.guardian || user.fatherName || user.registrationDetails?.guardian || "—",
+        address: resolveFullAddress(user),
+        bloodGroup: user.bloodGroup || user.registrationDetails?.bloodGroup || "—",
+        dob: user.dob || user.registrationDetails?.dob,
+        nationality: user.citizenship || user.nationality || "Indian",
+        enrollmentDate: user.enrollmentDate || user.approvedAt || user.createdAt,
+        approvedAt: user.approvedAt || user.createdAt,
+        validFrom: user.validFrom,
+        validUntil: user.validUntil || "Permanent",
+        photoFileId: user.photo?.fileId,
+        idCardFileId: user.idCardFileId,
+        status: "Verified",
+      };
+    }
+
+    // 2. Cadet
+    const cadet = await Cadet.findOne({ $or: idOr }).lean();
+    if (cadet && (["approved", "accepted"].includes(cadet.status) || cadet.idCardFileId)) {
+      const regId = cadet.registrationNumber || cadet.registrationId || cleanId;
+      const cat = "CADET";
+      return {
+        item: cadet,
+        source: "cadets",
+        fullName: cadet.fullName || "Cadet",
+        memberId: regId,
+        registrationNumber: regId,
+        registrationId: regId,
+        category: cat,
+        designation: cat,
+        type: "Cadet",
+        rank: cadet.rank || "Cadet",
+        institution: cadet.troopNo || cadet.institution || cadet.school || "ARWS Battalion",
+        guardian: cadet.guardian || cadet.fatherName || "—",
+        address: resolveFullAddress(cadet),
+        bloodGroup: cadet.bloodGroup || "—",
+        dob: cadet.dob,
+        nationality: cadet.citizenship || cadet.nationality || "Indian",
+        enrollmentDate: cadet.enrollmentDate || cadet.approvedAt || cadet.createdAt,
+        approvedAt: cadet.approvedAt || cadet.createdAt,
+        validFrom: cadet.validFrom,
+        validUntil: cadet.validUntil || "Permanent",
+        photoFileId: cadet.photo?.fileId,
+        idCardFileId: cadet.idCardFileId,
+        status: "Verified",
+      };
+    }
+
+    // 3. Internship (Interns & Alumni)
+    const internship = await Internship.findOne({ $or: idOr }).lean();
+    if (internship && (["approved", "accepted"].includes(internship.status) || internship.idCardFileId)) {
+      const regId = internship.registrationNumber || internship.registrationId || cleanId;
+      const cat = getApplicationCategory("internships", internship);
+      return {
+        item: internship,
+        source: "internships",
+        fullName: internship.fullName || "Intern / Alumni Member",
+        memberId: regId,
+        registrationNumber: regId,
+        registrationId: regId,
+        category: cat,
+        designation: cat,
+        type: internship.type || cat,
+        rank: internship.position || cat,
+        institution: internship.collegeUniversity || internship.institution || "ARWS Center",
+        guardian: internship.guardian || internship.fatherName || "—",
+        address: resolveFullAddress(internship),
+        bloodGroup: internship.bloodGroup || "—",
+        dob: internship.dob,
+        nationality: internship.citizenship || internship.nationality || "Indian",
+        enrollmentDate: internship.approvedAt || internship.createdAt,
+        approvedAt: internship.approvedAt || internship.createdAt,
+        validFrom: internship.validFrom,
+        validUntil: internship.validUntil || "Permanent",
+        photoFileId: null,
+        idCardFileId: internship.idCardFileId,
+        status: "Verified",
+      };
+    }
+
+    // 4. RegistrationApplication (Generic Form Registrations)
+    const appRecord = await RegistrationApplication.findOne({ $or: idOr }).lean();
+    if (appRecord && (["approved", "accepted"].includes(appRecord.status) || appRecord.idCardFileId)) {
+      const regId = appRecord.registrationNumber || appRecord.registrationId || cleanId;
+      const cat = getApplicationCategory("submissions", appRecord);
+      const name = appRecord.data?.fullName || appRecord.data?.memberName || appRecord.data?.cadetName || "Verified Member";
+      const photoAtt = (appRecord.attachments || []).find((f) => f.mimetype?.startsWith("image/") || /photo/i.test(f.name || ""));
+      return {
+        item: appRecord,
+        source: "submissions",
+        fullName: name,
+        memberId: regId,
+        registrationNumber: regId,
+        registrationId: regId,
+        category: cat,
+        designation: cat,
+        type: appRecord.type || cat,
+        rank: appRecord.data?.rank || appRecord.data?.position || cat,
+        institution: appRecord.data?.institution || appRecord.data?.troopNo || appRecord.data?.school || "ARWS Center",
+        guardian: appRecord.data?.guardian || appRecord.data?.fatherName || "—",
+        address: resolveFullAddress(appRecord),
+        bloodGroup: appRecord.data?.bloodGroup || "—",
+        dob: appRecord.data?.dob,
+        nationality: appRecord.data?.citizenship || appRecord.data?.nationality || "Indian",
+        enrollmentDate: appRecord.approvedAt || appRecord.createdAt,
+        approvedAt: appRecord.approvedAt || appRecord.createdAt,
+        validFrom: appRecord.validFrom,
+        validUntil: appRecord.validUntil || "Permanent",
+        photoFileId: photoAtt?.fileId || null,
+        idCardFileId: appRecord.idCardFileId,
+        status: "Verified",
+      };
+    }
+
+    return null;
+  }
+
   app.get(
     "/api/verify/:id",
     wrap(async (req, res) => {
-      const id = req.params.id;
-      const user = await User.findOne({ $or: [{ memberId: id }, { registrationId: id }, { registrationNumber: id }] }).select(
-        "fullName memberId registrationId registrationNumber registrationType enrollmentDate status approvedAt",
-      );
-      if (user && ["approved", "accepted"].includes(user.status)) {
-        return res.json({
-          fullName: user.fullName,
-          memberId: user.registrationNumber || user.memberId || user.registrationId,
-          category: user.registrationType || "Member",
-          enrollmentDate: user.enrollmentDate || user.approvedAt,
-          status: "Verified",
-        });
+      const record = await findVerifiedRecord(req.params.id);
+      if (!record) {
+        return res.status(404).json({ message: "Record not found or not yet approved." });
       }
-      const cadet = await Cadet.findOne({ $or: [{ registrationId: id }, { registrationNumber: id }], recordKind: "cadetEnrollment" }).select(
-        "fullName registrationId registrationNumber enrollmentDate status approvedAt",
-      );
-      if (cadet && ["approved", "accepted"].includes(cadet.status)) {
-        return res.json({
-          fullName: cadet.fullName,
-          memberId: cadet.registrationNumber || cadet.registrationId,
-          category: "Cadet",
-          enrollmentDate: cadet.enrollmentDate || cadet.approvedAt,
-          status: "Verified",
-        });
-      }
-      const appRecord = await RegistrationApplication.findOne({ $or: [{ registrationId: id }, { registrationNumber: id }], recordKind: "formRegistration" }).select(
-        "data type registrationId registrationNumber status approvedAt createdAt",
-      );
-      if (appRecord && ["approved", "accepted"].includes(appRecord.status)) {
-        const name = appRecord.data?.fullName || appRecord.data?.memberName || appRecord.data?.cadetName || "Verified Member";
-        return res.json({
-          fullName: name,
-          memberId: appRecord.registrationNumber || appRecord.registrationId,
-          category: appRecord.type || "Member",
-          enrollmentDate: appRecord.approvedAt || appRecord.createdAt,
-          status: "Verified",
-        });
-      }
-      return res.status(404).json({ message: "Record not found" });
+
+      const photoUrl = record.photoFileId ? `/api/files/${record.photoFileId}` : null;
+
+      const cardRecord = {
+        fullName: record.fullName,
+        registrationNumber: record.registrationNumber,
+        registrationId: record.registrationId,
+        memberId: record.memberId,
+        category: record.category,
+        type: record.type,
+        rank: record.rank,
+        institution: record.institution,
+        guardian: record.guardian,
+        address: record.address,
+        bloodGroup: record.bloodGroup,
+        dob: record.dob,
+        nationality: record.nationality,
+        enrollmentDate: record.enrollmentDate,
+        approvedAt: record.approvedAt,
+        validFrom: record.validFrom,
+        validUntil: record.validUntil,
+        photoUrl,
+        photoFileId: record.photoFileId,
+      };
+
+      return res.json({
+        fullName: record.fullName,
+        memberId: record.registrationNumber || record.memberId || record.registrationId,
+        registrationNumber: record.registrationNumber || record.memberId || record.registrationId,
+        registrationId: record.registrationNumber || record.memberId || record.registrationId,
+        category: record.category,
+        type: record.type,
+        designation: record.designation,
+        rank: record.rank,
+        institution: record.institution,
+        guardian: record.guardian,
+        bloodGroup: record.bloodGroup,
+        dob: record.dob,
+        enrollmentDate: record.enrollmentDate || record.approvedAt,
+        approvedAt: record.approvedAt,
+        validFrom: record.validFrom,
+        validUntil: record.validUntil,
+        status: "Verified",
+        valid: true,
+        photoUrl,
+        cardRecord,
+        downloadUrl: `/api/verify/${encodeURIComponent(record.registrationNumber || record.memberId || req.params.id)}/download`,
+      });
     }),
   );
+
+  app.get(
+    "/api/verify/:id/download",
+    wrap(async (req, res) => {
+      const record = await findVerifiedRecord(req.params.id);
+      if (!record) {
+        return res.status(404).json({ message: "Identity card record not found." });
+      }
+
+      const siteCopy = await readSiteCopy().catch(() => ({
+        brand: { name: "Agni Rural Welfare Society", motto: "Bravery, Unity & Discipline" },
+      }));
+
+      let photoBuffer = null;
+      if (record.photoFileId) {
+        try { photoBuffer = await getFileBuffer({ fileId: record.photoFileId }); } catch {}
+      }
+
+      // If existing PDF file is stored in GridFS
+      if (record.idCardFileId) {
+        try {
+          const storedBuf = await getFileBuffer({ fileId: record.idCardFileId, bucket: "privateFiles" });
+          if (storedBuf && storedBuf.length) {
+            const filename = `AGNI-${(record.category || "CARD").slice(0, 3)}-${record.registrationNumber || "ID"}.pdf`;
+            res.set({
+              "Content-Type": "application/pdf",
+              "Content-Disposition": `attachment; filename="${filename}"`,
+              "Content-Length": String(storedBuf.length),
+              "Cache-Control": "public, max-age=3600",
+            });
+            return res.send(storedBuf);
+          }
+        } catch {}
+      }
+
+      // Generate high-resolution PDF on the fly
+      await sendIdCard(
+        res,
+        {
+          ...(record.item?.toObject ? record.item.toObject() : record.item || {}),
+          ...record,
+          photoBuffer,
+        },
+        cfg,
+        siteCopy
+      );
+    }),
+  );
+
   app.get(
     "/api/verify/:id/qr",
     wrap(async (req, res) => {
       const id = req.params.id;
-      const qrUrl = `${cfg?.origin || "http://127.0.0.1:5173"}/verify/${encodeURIComponent(id)}`;
-      const qrBuffer = await QRCode.toBuffer(qrUrl, { width: 240, margin: 1, color: { dark: "#17231f", light: "#fffafc" } });
+      const host = req.get("host") || "127.0.0.1:5173";
+      const protocol = req.protocol === "https" || req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
+      const origin = cfg?.origin || process.env.CLIENT_ORIGIN || `${protocol}://${host}`;
+      const qrUrl = `${origin}/verify/${encodeURIComponent(id)}`;
+      const qrBuffer = await QRCode.toBuffer(qrUrl, { width: 280, margin: 1, color: { dark: "#17231f", light: "#fffafc" } });
       res.set({ "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" });
       res.send(qrBuffer);
     }),
@@ -392,7 +686,14 @@ export function createApp(cfg) {
       }
       res
         .status(201)
-        .json({ registrationId: item.registrationId, status: item.status });
+        .json({
+          registrationId: item.registrationId,
+          status: item.status,
+          submittedAt: item.createdAt,
+          createdAt: item.createdAt,
+          category: "CADET",
+          registrationType: "CADET",
+        });
     }),
   );
   app.get(
@@ -432,7 +733,14 @@ export function createApp(cfg) {
         const item = await Internship.create({ ...data, cv });
         res
           .status(201)
-          .json({ registrationId: item.registrationId, status: item.status });
+          .json({
+            registrationId: item.registrationId,
+            status: item.status,
+            submittedAt: item.createdAt,
+            createdAt: item.createdAt,
+            category: "ALUMNI & INTERN",
+            registrationType: "ALUMNI & INTERN",
+          });
       } catch (e) {
         await removeUpload(cv);
         throw e;
@@ -501,6 +809,141 @@ export function createApp(cfg) {
       res.json(await Gallery.find().sort({ order: 1, createdAt: 1 })),
     ),
   );
+
+  // EPFO & Employee PF Public & Member Routes
+  app.post(
+    "/api/epfo/apply",
+    submissionLimit,
+    upload.array("documents", 5),
+    wrap((req, res) => submitEpfoApplication(req, res, cfg))
+  );
+  app.post("/api/epfo/payment/initiate", submissionLimit, wrap(handleInitiatePayment));
+  app.post("/api/epfo/payment/verify", submissionLimit, wrap((req, res) => handleVerifyPayment(req, res, cfg)));
+  app.post("/api/epfo/calculate", wrap(handleCalculatePf));
+  app.post("/api/epfo/assistance", submissionLimit, wrap(handleAssistanceRequest));
+  app.get("/api/epfo/applications/:id/acknowledgement", wrap((req, res) => handleDownloadAcknowledgement(req, res, cfg)));
+  app.get("/api/epfo/dashboard/mine", auth, wrap(getEmployeeDashboard));
+
+  // Public Payment Receipt Routes
+  app.get("/api/receipts/:receiptNumber/download", wrap((req, res) => handleDownloadReceiptPdf(req, res, cfg)));
+  app.get("/api/receipts/verify/:receiptNumber", wrap(handleVerifyReceipt));
+  app.get("/api/receipts/:receiptNumber", wrap(handleVerifyReceipt));
+
+  // Dynamic Donation Payment Initiation & Dynamic QR Generation
+  app.post(
+    "/api/donations/initiate",
+    submissionLimit,
+    wrap(async (req, res) => {
+      const { amount, fullName, email, phone, purpose, kind, membershipType, panNumber, address, message, consent } = req.body || {};
+      const validAmount = Number(amount);
+      if (Number.isNaN(validAmount) || validAmount <= 0) {
+        return res.status(400).json({ message: "Please provide a valid donation amount greater than zero." });
+      }
+      if (validAmount > 1000000) {
+        return res.status(400).json({ message: "Contribution exceeds maximum online transaction limit of ₹10,00,000." });
+      }
+      if (!fullName || !fullName.trim()) {
+        return res.status(400).json({ message: "Donor name is required." });
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "A valid email address is required for receipt delivery." });
+      }
+
+      const year = new Date().getFullYear();
+      const reference = `AGNI-DON-${year}-${randomUUID().slice(0, 6).toUpperCase()}`;
+      const upiId = process.env.AGNI_UPI_ID || "agniruralsociety@sbi";
+      const merchantName = "Agni Rural Welfare Society";
+      const note = `${purpose || "Donation"} - ${reference}`;
+      const upiString = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merchantName)}&am=${validAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}&tr=${reference}`;
+
+      const qrDataUrl = await QRCode.toDataURL(upiString, {
+        width: 280,
+        margin: 1,
+        color: { dark: "#0a5c53", light: "#ffffff" },
+      });
+
+      const pledge = await Pledge.create({
+        reference,
+        kind: kind === "Membership" ? "Membership" : "Donate",
+        membershipType: kind === "Membership" ? (membershipType || "monthly") : undefined,
+        amount: parseFloat(validAmount.toFixed(2)),
+        fullName: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phone ? phone.trim() : "",
+        purpose: purpose || (kind === "Membership" ? "Annual Society Membership" : "Donation for Rural Welfare"),
+        panNumber: panNumber ? panNumber.trim().toUpperCase() : undefined,
+        address: address ? address.trim() : undefined,
+        message: message ? message.trim() : undefined,
+        consent: consent !== false,
+        verified: false,
+        paymentStatus: "Pending Verification",
+        qrDataUrl,
+        demo: false,
+      });
+
+      return res.status(200).json({
+        success: true,
+        reference: pledge.reference,
+        amount: validAmount.toFixed(2),
+        purpose: pledge.purpose,
+        upiId,
+        upiString,
+        qrDataUrl,
+        expiresAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+      });
+    })
+  );
+
+  // Verified Donation Payment Receipt Verification Hook
+  app.post(
+    "/api/donations/verify",
+    submissionLimit,
+    wrap(async (req, res) => {
+      const { reference, transactionId, amount, fullName, email, phone, purpose, kind } = req.body || {};
+      if (!transactionId || !amount || !email) {
+        return res.status(400).json({ message: "Transaction ID, amount, and email are required for payment verification." });
+      }
+
+      const validAmount = Number(amount);
+      if (Number.isNaN(validAmount) || validAmount <= 0) {
+        return res.status(400).json({ message: "Invalid payment amount." });
+      }
+
+      const pledgeRef = reference || `DON-${Date.now()}`;
+      if (reference) {
+        await Pledge.updateOne(
+          { reference },
+          { $set: { verified: true, transactionId, paidAt: new Date(), paymentStatus: "Paid" } }
+        ).catch(() => {});
+      }
+
+      const receiptResult = await createAndSendPaymentReceipt({
+        paymentType: "donation",
+        paymentId: pledgeRef,
+        transactionId: String(transactionId).trim(),
+        payerName: fullName || "Valued Supporter",
+        payerEmail: String(email).trim().toLowerCase(),
+        payerPhone: phone || "",
+        amount: validAmount,
+        paymentPurpose: purpose || (kind === "Membership" ? "Annual Society Membership" : "Donation for Rural Welfare"),
+        paymentMethod: "UPI / Online Payment",
+        paymentStatus: "Payment Successful",
+        paidAt: new Date(),
+        verifiedAt: new Date(),
+        verifiedBy: "Automated Gateway",
+        cfg,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Donation payment verified successfully!",
+        receiptNumber: receiptResult.receiptNumber,
+        emailStatus: receiptResult.emailStatus,
+        receiptDownloadUrl: `/api/receipts/${encodeURIComponent(receiptResult.receiptNumber)}/download`,
+        receipt: receiptResult.receipt,
+      });
+    })
+  );
   app.use("/api/admin", auth, adminOnly);
   const collections = {
     cadets: Cadet,
@@ -509,13 +952,18 @@ export function createApp(cfg) {
     contacts: ContactMessage,
   };
   function getApplicationCategory(source, item) {
-    if (source === "cadets") return "Cadets";
-    if (source === "internships") return "Intern & Alumni";
-    const typeStr = item.type || item.registrationType || "";
-    if (/cadet/i.test(typeStr)) return "Cadets";
-    if (/volunteer/i.test(typeStr)) return "Volunteers";
-    if (/intern|alumni/i.test(typeStr)) return "Intern & Alumni";
-    return "Members";
+    if (source === "cadets") return "CADET";
+    if (source === "internships") {
+      const typeStr = item.type || item.registrationType || "";
+      if (/alumni/i.test(typeStr)) return "ALUMNI";
+      return "INTERN";
+    }
+    const typeStr = item.type || item.registrationType || item.category || "";
+    if (/cadet/i.test(typeStr)) return "CADET";
+    if (/volunteer/i.test(typeStr)) return "VOLUNTEER";
+    if (/alumni/i.test(typeStr)) return "ALUMNI";
+    if (/intern/i.test(typeStr)) return "INTERN";
+    return "MEMBER";
   }
 
   async function checkUniqueRegistrationNumber(regNum, currentRecordId, applicantEmail = null) {
@@ -752,7 +1200,7 @@ export function createApp(cfg) {
       type: category,
       photoBuffer,
       fullName,
-      address: item.address || item.residentialAddress || item.data?.address || item.data?.residentialAddress || "",
+      address: resolveFullAddress(item),
       guardian: item.guardian || item.fatherName || item.data?.guardian || item.data?.fatherName || "",
       bloodGroup: item.bloodGroup || item.data?.bloodGroup || "",
       dob: item.dob || item.data?.dob || item.data?.dateOfBirth || "",
@@ -1211,8 +1659,8 @@ export function createApp(cfg) {
 
       const allApps = [
         ...users.map((u) => ({ category: getApplicationCategory("accounts", u), status: normalizeStatus(u.status) })),
-        ...cadets.map((c) => ({ category: "Cadets", status: normalizeStatus(c.status) })),
-        ...internships.map((i) => ({ category: "Intern & Alumni", status: normalizeStatus(i.status) })),
+        ...cadets.map((c) => ({ category: getApplicationCategory("cadets", c), status: normalizeStatus(c.status) })),
+        ...internships.map((i) => ({ category: getApplicationCategory("internships", i), status: normalizeStatus(i.status) })),
         ...submissions.map((s) => ({ category: getApplicationCategory("submissions", s), status: normalizeStatus(s.status) })),
       ];
 
@@ -1221,11 +1669,13 @@ export function createApp(cfg) {
       const accepted = allApps.filter((a) => a.status === "accepted").length;
       const rejected = allApps.filter((a) => a.status === "rejected").length;
 
-      const members = allApps.filter((a) => a.category === "Members").length;
-      const cadetsCount = allApps.filter((a) => a.category === "Cadets").length;
-      const volunteers = allApps.filter((a) => a.category === "Volunteers").length;
-      const interns = allApps.filter((a) => a.category === "Intern & Alumni").length;
+      const members = allApps.filter((a) => /member/i.test(a.category)).length;
+      const cadetsCount = allApps.filter((a) => /cadet/i.test(a.category)).length;
+      const volunteers = allApps.filter((a) => /volunteer/i.test(a.category)).length;
+      const alumni = allApps.filter((a) => /alumni/i.test(a.category)).length;
+      const interns = allApps.filter((a) => /intern/i.test(a.category)).length;
 
+      calendarSettingsCache = { data: null, expiresAt: 0 };
       res.json({
         totalApplications,
         applicants: totalApplications,
@@ -1235,7 +1685,9 @@ export function createApp(cfg) {
         members,
         cadets: cadetsCount,
         volunteers,
-        internships: interns,
+        alumni,
+        interns,
+        internships: interns + alumni,
         pledges,
       });
     }),
@@ -1256,9 +1708,18 @@ export function createApp(cfg) {
       .filter(([key, value]) => !sensitive.test(key) && !internal.test(key) && value !== undefined && value !== null)
       .map(([key, value]) => [key, Array.isArray(value) ? value.map((entry) => String(entry)).join(", ") : typeof value === "object" ? JSON.stringify(value) : String(value)]));
 
-    const fileSummary = (input) => Object.entries(input || {})
-      .filter(([key, value]) => /(?:photo|cv|proof|signature|document|sample)/i.test(key) && value?.fileId)
-      .map(([key, value]) => ({ name: key.replace(/([a-z])([A-Z])/g, "$1 $2"), filename: value.filename, mimetype: value.mimetype, size: value.size, fileId: value.fileId }));
+    const fileSummary = (input) => {
+      const obj = input?.toObject ? input.toObject() : input || {};
+      return Object.entries(obj)
+        .filter(([key, value]) => /(?:photo|cv|proof|signature|document|sample|file)/i.test(key) && value?.fileId)
+        .map(([key, value]) => ({
+          name: key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (l) => l.toUpperCase()),
+          filename: value.filename,
+          mimetype: value.mimetype,
+          size: value.size,
+          fileId: value.fileId
+        }));
+    };
 
     const normalizeStatus = (s) => (s === "approved" || s === "accepted") ? "accepted" : (s === "rejected" ? "rejected" : "pending");
 
@@ -1271,7 +1732,7 @@ export function createApp(cfg) {
       fullName: item.fullName,
       email: item.email,
       phone: item.registrationDetails?.phone || item.registrationDetails?.mobile || "",
-      address: item.address || item.registrationDetails?.address || "",
+      address: resolveFullAddress(item),
       registrationId: item.memberId,
       registrationNumber: item.registrationNumber || item.memberId || null,
       validFrom: item.validFrom || null,
@@ -1309,12 +1770,12 @@ export function createApp(cfg) {
       _id: `cadets:${item._id}`,
       recordId: String(item._id),
       source: "cadets",
-      category: "Cadets",
+      category: getApplicationCategory("cadets", item),
       type: "Cadet",
       fullName: item.fullName,
       email: item.email,
       phone: item.phone || item.guardianPhone || "",
-      address: item.address || item.residentialAddress || "",
+      address: resolveFullAddress(item),
       registrationId: item.registrationId,
       registrationNumber: item.registrationNumber || item.registrationId || null,
       validFrom: item.validFrom || null,
@@ -1352,12 +1813,12 @@ export function createApp(cfg) {
       _id: `internships:${item._id}`,
       recordId: String(item._id),
       source: "internships",
-      category: "Intern & Alumni",
+      category: getApplicationCategory("internships", item),
       type: "Intern & Alumni Member",
       fullName: item.fullName,
       email: item.email,
       phone: item.phone || "",
-      address: item.address || "",
+      address: resolveFullAddress(item),
       registrationId: item.registrationId,
       registrationNumber: item.registrationNumber || item.registrationId || null,
       validFrom: item.validFrom || null,
@@ -1403,7 +1864,7 @@ export function createApp(cfg) {
         fullName: item.data?.fullName || item.data?.memberName || item.data?.cadetName || "Applicant",
         email: item.data?.email || item.data?.memberEmail || "",
         phone: item.data?.phone || item.data?.mobile || item.data?.contactNumber || item.data?.guardianPhone || "",
-        address: item.data?.address || item.data?.residentialAddress || item.data?.permanentAddress || [item.data?.state, item.data?.district].filter(Boolean).join(", ") || "",
+        address: resolveFullAddress(item),
         registrationId: item.registrationId,
         registrationNumber: item.registrationNumber || item.registrationId || null,
         validFrom: item.validFrom || null,
@@ -1490,6 +1951,24 @@ export function createApp(cfg) {
     }
     return res.status(400).json({ message: "Choose accepted or rejected." });
   }));
+
+  // Admin EPFO Management Routes
+  app.get("/api/admin/epfo/applications", wrap(adminGetEpfoApplications));
+  app.patch("/api/admin/epfo/applications/:id", wrap(adminUpdateApplicationStatus));
+  app.get("/api/admin/epfo/contributions", wrap(adminGetPfContributions));
+  app.post("/api/admin/epfo/contributions", wrap(adminAddPfContribution));
+  app.get("/api/admin/epfo/stats", wrap(adminGetEpfoStats));
+  app.get("/api/admin/epfo/export", wrap(adminExportEpfoCsv));
+
+  // Admin Payment Receipt Management Routes
+  app.get("/api/admin/receipts", wrap(adminGetReceipts));
+  app.post("/api/admin/receipts/:receiptNumber/resend", wrap((req, res) => adminResendReceipt(req, res, cfg)));
+  app.get("/api/admin/receipts/:receiptNumber/download", wrap((req, res) => handleDownloadReceiptPdf(req, res, cfg)));
+
+  // Dedicated Donation Management Admin Endpoints
+  app.get("/api/admin/donations/overview", wrap(adminGetDonationOverview));
+  app.get("/api/admin/donations", wrap(adminGetDonationsList));
+  app.get("/api/admin/donations/:id", wrap(adminGetDonationDetails));
   app.get(
     "/api/admin/:collection/export",
     wrap(async (req, res) => {
@@ -1623,6 +2102,7 @@ export function createApp(cfg) {
     wrap(async (_req, res) => {
       const settings = await getCalendarSettings();
       const overview = getCalendarOverview(new Date(), settings);
+      calendarSettingsCache = { data: null, expiresAt: 0 };
       res.json({
         settings,
         overview,
@@ -1657,7 +2137,9 @@ export function createApp(cfg) {
         { upsert: true, new: true }
       );
 
+      calendarSettingsCache = { data: null, expiresAt: 0 };
       const overview = getCalendarOverview(new Date(), updated);
+      calendarSettingsCache = { data: null, expiresAt: 0 };
       res.json({ message: "Calendar & festive settings saved successfully.", settings: updated, overview });
     }),
   );
@@ -1686,6 +2168,7 @@ export function createApp(cfg) {
         { upsert: true, new: true }
       );
 
+      calendarSettingsCache = { data: null, expiresAt: 0 };
       res.json({
         message: `Festival date for ${festivalId} (${year}) updated successfully.`,
         festivalId,

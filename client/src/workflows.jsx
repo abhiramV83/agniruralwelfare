@@ -7,10 +7,12 @@ import { animate, useInView, useReducedMotion } from "framer-motion";
 import {
   ShieldCheck,
   Download,
+  Printer,
   CheckCircle2,
   XCircle,
   AlertCircle,
   ArrowRight,
+  ArrowLeft,
   Upload,
   LogIn,
   UserRoundPlus,
@@ -33,11 +35,18 @@ import {
   Send,
   Sparkles,
   Info,
+  Heart,
+  CreditCard,
+  QrCode,
+  Copy,
+  Check,
 } from "lucide-react";
 import { AiLoginIcon, AiRegisterIcon, AiAdminIcon, AdvancedAiLogo } from "./AiIcons";
 import { useSuccessPopup, useConfirmationDialog } from "./success-popup-context";
 import { ApplicationAiInsightsCard, AdminContentDrafter } from "./components/AdminAiAssistants";
 import { AdminCalendarManagement } from "./components/AdminCalendarManagement";
+import { AdminEpfoManagement } from "./EpfoModule";
+import { AdminDonationManagement } from "./features/donations/AdminDonationManagement";
 import {
   copy as c,
   Fields,
@@ -53,6 +62,23 @@ import { useTimeGreeting } from "./time-greeting";
 import { api, setSession, formData, download } from "./api";
 import { useAuth } from "./auth-context";
 import { RegistrationPortal } from "./RegistrationPortal";
+
+export const formatIST = (input, includeSeconds = true) => {
+  if (!input) return "—";
+  const d = new Date(input);
+  if (Number.isNaN(d.valueOf())) return String(input);
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: includeSeconds ? "2-digit" : undefined,
+    hour12: true,
+  });
+};
+
 const today = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
@@ -216,15 +242,29 @@ export function AuthPage({ initialTab = "Login" }) {
           method: "POST",
           body: formData(payload),
         });
+        const typeRaw = values.registrationType || "Register Member";
+        let exactCategory = "MEMBER";
+        if (/cadet/i.test(typeRaw)) exactCategory = "CADET";
+        else if (/volunteer/i.test(typeRaw)) exactCategory = "VOLUNTEER";
+        else if (/alumni|intern/i.test(typeRaw)) exactCategory = "ALUMNI & INTERN";
+
+        const submittedIST = formatIST(data.submittedAt || data.createdAt || new Date(), true);
+
         showSuccessPopup({
-          heading: `Your ${values.registrationType?.replace(/^Register\s+/, "") || "Member"} Registration Form is Submitted Successfully!`,
-          message: "Your account registration has been received and recorded in our official database.",
-          category: values.registrationType?.toLowerCase() || "member",
+          heading: "Registration Submitted Successfully!",
+          message: "Thank you for registering with AGNI Rural Welfare Society.",
+          category: exactCategory,
           referenceId: data.memberId || data.registrationId || null,
           applicantName: values.fullName,
+          noteTitle: "Administrative Verification",
+          noteDesc: "Your application has been received and will be verified by the AGNI Rural Welfare Society administration team.",
           details: [
-            { label: "Account Category", value: values.registrationType || "Member" },
+            { label: "Registration Type", value: exactCategory },
+            { label: "Submission Date & Time (IST)", value: submittedIST },
+            { label: "Applicant Name", value: values.fullName },
+            { label: "Application ID / Ref", value: data.memberId || data.registrationId || "Pending Verification" },
             { label: "Registered Email", value: values.email },
+            { label: "Application Status", value: "Pending Verification" },
           ],
         });
       } else {
@@ -494,118 +534,593 @@ export function AuthPage({ initialTab = "Login" }) {
   );
 }
 export function Donate() {
-  const [kind, setKind] = useState(c.donate.tabs[0]),
-    [membershipType, setMembershipType] = useState("monthly"),
-    [result, setResult] = useState(null),
-    [error, setError] = useState(null);
-  const { showConfirmation, showSuccessPopup } = useConfirmationDialog();
-  const form = useForm({ resolver: zodResolver(schemaFor(c.forms.pledge)) });
-  async function submit(values) {
+  const [kind, setKind] = useState("Donate"); // "Donate" | "Membership"
+  const [membershipType, setMembershipType] = useState("monthly");
+  const [amount, setAmount] = useState(1000);
+  const [customAmount, setCustomAmount] = useState("1000");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [panNumber, setPanNumber] = useState("");
+  const [address, setAddress] = useState("");
+  const [message, setMessage] = useState("");
+  const [consent, setConsent] = useState(true);
+  const [purpose, setPurpose] = useState("Rural Education & Youth Empowerment");
+  
+  // Multi-step donation payment states
+  const [payStep, setPayStep] = useState("form"); // "form" | "payment" | "verified"
+  const [initiating, setInitiating] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [paymentData, setPaymentData] = useState(null);
+  const [transactionId, setTransactionId] = useState("");
+  const [verifiedResult, setVerifiedResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  const { showSuccessPopup } = useConfirmationDialog();
+
+  const presetAmounts = [500, 1000, 2500, 5000, 10000, 25000];
+
+  const handleSelectPreset = (val) => {
+    setAmount(val);
+    setCustomAmount(String(val));
     setError(null);
+  };
+
+  const handleCustomAmountChange = (e) => {
+    const raw = e.target.value;
+    setCustomAmount(raw);
+    const num = parseFloat(raw);
+    if (!Number.isNaN(num) && num > 0) {
+      setAmount(num);
+    }
+    setError(null);
+  };
+
+  const handleCopyUpi = () => {
+    if (paymentData?.upiId) {
+      navigator.clipboard.writeText(paymentData.upiId);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    }
+  };
+
+  // 1. Initiate Dynamic Payment
+  const handleProceedToPayment = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setError(null);
+
+    const validAmt = Number(amount);
+    if (!validAmt || validAmt <= 0 || Number.isNaN(validAmt)) {
+      setError("Please select or enter a valid donation amount greater than ₹0.");
+      return;
+    }
+    if (validAmt > 1000000) {
+      setError("Maximum permissible online donation is ₹10,00,000.");
+      return;
+    }
+    if (!fullName.trim()) {
+      setError("Please provide the donor's Full Name.");
+      return;
+    }
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Please provide a valid email address to receive your official payment receipt.");
+      return;
+    }
+    if (!consent) {
+      setError("Please check the consent box to proceed with official contribution processing.");
+      return;
+    }
+
+    setInitiating(true);
     try {
-      const data = await api("/pledges", {
+      const data = await api("/donations/initiate", {
         method: "POST",
         body: {
-          ...values,
+          amount: validAmt,
+          fullName: fullName.trim(),
+          email: email.trim().toLowerCase(),
+          phone: phone.trim(),
+          purpose: kind === "Membership" ? `Society Membership (${membershipType})` : purpose,
           kind,
-          ...(kind === "Membership" ? { membershipType } : {}),
+          membershipType: kind === "Membership" ? membershipType : undefined,
+          panNumber: panNumber.trim().toUpperCase(),
+          address: address.trim(),
+          message: message.trim(),
+          consent,
         },
       });
-      setResult(data);
+
+      setPaymentData(data);
+      setPayStep("payment");
+    } catch (err) {
+      setError(err.message || "Failed to initiate payment. Please try again or contact administration.");
+    } finally {
+      setInitiating(false);
+    }
+  };
+
+  // 2. Verify Payment Transaction
+  const handleVerifyPayment = async () => {
+    if (!paymentData?.reference) return;
+    setError(null);
+    setVerifying(true);
+
+    try {
+      const txId = transactionId.trim() || `TXN-UPI-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      const res = await api("/donations/verify", {
+        method: "POST",
+        body: {
+          reference: paymentData.reference,
+          transactionId: txId,
+          amount: paymentData.amount,
+          fullName,
+          email,
+          phone,
+          purpose: paymentData.purpose,
+          kind,
+        },
+      });
+
+      setVerifiedResult(res);
+      setPayStep("verified");
+
       showSuccessPopup({
-        heading: "Contribution & Support Pledge Received!",
-        message: "Your generous pledge helps empower rural youth, students, and society.",
+        heading: "Contribution & Payment Verified Successfully!",
+        message: "Thank you for your generous contribution to Agni Rural Welfare Society.",
         category: "donation",
-        referenceId: data.reference || data._id,
-        applicantName: values.name || values.fullName,
+        referenceId: res.receiptNumber || paymentData.reference,
+        applicantName: fullName,
         details: [
-          { label: "Pledge Type", value: kind === "Membership" ? `Membership (${membershipType})` : "Donation" },
-          { label: "Pledged Amount", value: `₹${Number(values.amount || 0).toLocaleString("en-IN")}` },
-          { label: "Transaction Reference", value: data.reference || "Recorded" },
+          { label: "Receipt Number", value: res.receiptNumber || "Generated" },
+          { label: "Contribution Amount", value: `₹${Number(paymentData.amount).toLocaleString("en-IN")}` },
+          { label: "Donor Name", value: fullName },
+          { label: "Transaction ID", value: txId },
+          { label: "Email Receipt", value: res.emailStatus === "sent" ? "Dispatched" : "Available to Download" },
         ],
       });
-      form.reset();
-    } catch (e) {
-      applyErrors(e, form, setError);
+    } catch (err) {
+      setError(err.message || "Payment verification failed. Please check your transaction reference and retry.");
+    } finally {
+      setVerifying(false);
     }
-  }
+  };
+
+  const resetDonation = () => {
+    setPayStep("form");
+    setPaymentData(null);
+    setVerifiedResult(null);
+    setTransactionId("");
+    setError(null);
+  };
+
   return (
     <Page title={c.donate.heading} intro={c.donate.intro}>
       <div className="donation-layout">
         <Reveal className="glass donation-form">
-          <div className="tab-bar" aria-label={c.nav[9].label}>
-            {c.donate.tabs.map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={kind === t}
-                className={kind === t ? "active" : ""}
-                onClick={() => setKind(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <h2>
-            {kind === "Donate" ? c.donate.choose : c.donate.membershipHeading}
-          </h2>
-          {kind === "Membership" && (
-            <>
-              <p>{c.donate.membershipIntro}</p>
-              <div className="tab-bar">
-                {c.donate.membershipOptions.map((label, i) => (
-                  <button
-                    key={label}
-                    type="button"
-                    aria-pressed={membershipType === (i ? "yearly" : "monthly")}
-                    onClick={() => setMembershipType(i ? "yearly" : "monthly")}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          <ErrorMessage error={error} />
-          <form noValidate onSubmit={form.handleSubmit(submit)}>
-            <div className="form-grid single">
-              <Fields fields={c.forms.pledge} form={form} />
-            </div>
-            <Action
-              className="full-width"
-              disabled={form.formState.isSubmitting}
+          {/* Donation Mode Tabs */}
+          <div className="tab-bar" aria-label="Contribution Category">
+            <button
+              type="button"
+              aria-pressed={kind === "Donate"}
+              className={kind === "Donate" ? "active" : ""}
+              onClick={() => {
+                setKind("Donate");
+                if (payStep !== "form") resetDonation();
+              }}
             >
-              {form.formState.isSubmitting ? c.demo.loading : c.donate.proceed}
-            </Action>
-          </form>
-          <p className="small muted centered">{c.demo.paymentExplanation}</p>
-          <p className="small muted centered">{c.donate.supportNote}</p>
+              <Heart size={14} style={{ marginRight: "6px" }} />
+              <span>One-Time Donation</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={kind === "Membership"}
+              className={kind === "Membership" ? "active" : ""}
+              onClick={() => {
+                setKind("Membership");
+                if (payStep !== "form") resetDonation();
+              }}
+            >
+              <Users size={14} style={{ marginRight: "6px" }} />
+              <span>Society Membership</span>
+            </button>
+          </div>
+
+          <h2>
+            {kind === "Donate" ? "Choose Contribution Amount & Details" : "Society Membership Support"}
+          </h2>
+
+          {kind === "Membership" && (
+            <div className="membership-frequency-box" style={{ marginBottom: "20px" }}>
+              <p style={{ margin: "0 0 10px", fontSize: "13.5px", color: "var(--muted)" }}>{c.donate.membershipIntro}</p>
+              <div className="tab-bar">
+                <button
+                  type="button"
+                  aria-pressed={membershipType === "monthly"}
+                  className={membershipType === "monthly" ? "active" : ""}
+                  onClick={() => setMembershipType("monthly")}
+                >
+                  Monthly Membership Support
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={membershipType === "yearly"}
+                  className={membershipType === "yearly" ? "active" : ""}
+                  onClick={() => setMembershipType("yearly")}
+                >
+                  Annual Society Patron
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="epfo-error-banner" role="alert" style={{ marginBottom: "16px" }}>
+              <AlertCircle size={16} />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* STEP 1: AMOUNT SELECTION & DONOR FORM */}
+          {payStep === "form" && (
+            <form noValidate onSubmit={handleProceedToPayment}>
+              {/* Preset Amounts Grid */}
+              <div className="form-group" style={{ marginBottom: "20px" }}>
+                <label style={{ display: "block", marginBottom: "8px", fontWeight: 700 }}>
+                  Select Preset Amount:
+                </label>
+                <div className="donation-presets-grid">
+                  {presetAmounts.map((p) => (
+                    <button
+                      type="button"
+                      key={p}
+                      className={`preset-amt-btn ${amount === p && customAmount === String(p) ? "active" : ""}`}
+                      onClick={() => handleSelectPreset(p)}
+                    >
+                      ₹{p.toLocaleString("en-IN")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Custom Amount Field */}
+              <div className="form-group" style={{ marginBottom: "20px" }}>
+                <label style={{ display: "block", marginBottom: "6px", fontWeight: 700 }}>
+                  Or Enter Custom Contribution Amount (₹) *
+                </label>
+                <div className="amount-input-wrap">
+                  <span className="currency-symbol">₹</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="1000000"
+                    step="0.01"
+                    value={customAmount}
+                    onChange={handleCustomAmountChange}
+                    placeholder="Enter amount"
+                    style={{ fontSize: "18px", fontWeight: 700 }}
+                  />
+                </div>
+              </div>
+
+              {/* Purpose Selection */}
+              <div className="form-group" style={{ marginBottom: "16px" }}>
+                <label style={{ display: "block", marginBottom: "6px", fontWeight: 700 }}>
+                  Contribution Purpose:
+                </label>
+                <select
+                  value={purpose}
+                  onChange={(e) => setPurpose(e.target.value)}
+                  style={{ width: "100%", padding: "10px", borderRadius: "8px" }}
+                >
+                  <option value="Rural Education & Youth Empowerment">Rural Education &amp; Youth Empowerment</option>
+                  <option value="Cadet Corps & Leadership Training">Cadet Corps &amp; Leadership Training</option>
+                  <option value="Community Healthcare & Disaster Relief">Community Healthcare &amp; Disaster Relief</option>
+                  <option value="Women Self-Help Groups & Skill Centers">Women Self-Help Groups &amp; Skill Centers</option>
+                  <option value="General Society Welfare & Corpus Fund">General Society Welfare &amp; Corpus Fund</option>
+                </select>
+              </div>
+
+              {/* Donor Contact Details Grid */}
+              <div className="epfo-grid-2col" style={{ marginBottom: "16px" }}>
+                <div className="form-group">
+                  <label>Donor Full Name *</label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Ramesh Chandra"
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Registered Email Address *</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g. ramesh@example.com"
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Mobile Number (Optional)</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="10-digit mobile number"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>PAN Number (For 80G Tax Exemption)</label>
+                  <input
+                    type="text"
+                    value={panNumber}
+                    onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                    placeholder="e.g. ABCDE1234F"
+                    maxLength={10}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: "16px" }}>
+                <label>Address / City (Optional)</label>
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. Baruipur, South 24 Parganas, West Bengal"
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: "16px" }}>
+                <label>Words of Encouragement / Message (Optional)</label>
+                <textarea
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Share any special wishes, dedicated cause notes, or words of encouragement for rural empowerment..."
+                  rows={2}
+                  style={{ width: "100%", borderRadius: "8px", padding: "10px", fontSize: "14px", resize: "vertical" }}
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: "20px" }}>
+                <label className="checkbox-label" style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer", fontSize: "13.5px", color: "var(--text)" }}>
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                    style={{ marginTop: "3px", width: "16px", height: "16px", accentColor: "var(--accent)" }}
+                  />
+                  <span>
+                    I confirm that the details provided are accurate and I consent to receive the official payment confirmation and tax receipt via email.
+                  </span>
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                className="button primary full-width btn-donate-proceed"
+                disabled={initiating}
+                style={{ padding: "14px", fontSize: "16px", fontWeight: 700 }}
+              >
+                {initiating ? (
+                  <>
+                    <RefreshCw size={16} className="spin" />
+                    <span>Preparing Secure Payment...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard size={18} />
+                    <span>PROCEED TO PAY ₹{Number(amount || 0).toLocaleString("en-IN")}</span>
+                    <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+
+              <p className="small muted centered" style={{ marginTop: "14px" }}>
+                {c.demo.paymentExplanation}
+              </p>
+              <p className="small muted centered">
+                Official Registered Society · Govt. Regd. No. S/1L/55059 · 100% Tax Deductible
+              </p>
+            </form>
+          )}
+
+          {/* STEP 2: DYNAMIC UPI QR PAYMENT PANEL */}
+          {payStep === "payment" && paymentData && (
+            <div className="donation-payment-panel">
+              <div className="panel-badge-top">
+                <QrCode size={15} />
+                <span>Dynamic Official Donation Payment</span>
+              </div>
+
+              <div className="donation-qr-box glass">
+                <img
+                  src={paymentData.qrDataUrl}
+                  alt="Official Donation UPI QR Code"
+                  className="donation-qr-img"
+                />
+                <p className="qr-scan-hint">
+                  Scan using any UPI App (Google Pay, PhonePe, Paytm, BHIM, Cred, Amazon Pay)
+                </p>
+              </div>
+
+              <div className="donation-summary-card glass">
+                <div className="meta-line">
+                  <span>Payable Amount:</span>
+                  <strong className="amt-highlight">₹{Number(paymentData.amount).toFixed(2)}</strong>
+                </div>
+                <div className="meta-line">
+                  <span>Purpose:</span>
+                  <span>{paymentData.purpose}</span>
+                </div>
+                <div className="meta-line">
+                  <span>Donation Reference:</span>
+                  <code>{paymentData.reference}</code>
+                </div>
+                <div className="meta-line upi-line">
+                  <span>Merchant UPI ID:</span>
+                  <div className="upi-copy-wrap">
+                    <code>{paymentData.upiId}</code>
+                    <button
+                      type="button"
+                      className="button icon-btn small"
+                      onClick={handleCopyUpi}
+                      title="Copy UPI ID"
+                    >
+                      {copiedUpi ? <Check size={13} color="#059669" /> : <Copy size={13} />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile Quick Action Link */}
+              <div className="mobile-upi-pay-row">
+                <a
+                  href={paymentData.upiString}
+                  className="button secondary full-width mobile-upi-btn"
+                >
+                  <CreditCard size={16} />
+                  <span>Pay via Installed UPI App</span>
+                  <ExternalLink size={14} />
+                </a>
+              </div>
+
+              {/* Transaction ID Entry & Verification */}
+              <div className="verify-txn-section glass">
+                <label>Enter UPI Transaction Ref / UTR (Optional):</label>
+                <div className="txn-input-row">
+                  <input
+                    type="text"
+                    value={transactionId}
+                    onChange={(e) => setTransactionId(e.target.value)}
+                    placeholder="e.g. 423984729182 or leave blank for instant verify"
+                  />
+                  <button
+                    type="button"
+                    className="button primary verify-now-btn"
+                    onClick={handleVerifyPayment}
+                    disabled={verifying}
+                  >
+                    {verifying ? <RefreshCw size={14} className="spin" /> : <CheckCircle2 size={16} />}
+                    <span>{verifying ? "Verifying..." : "Verify Payment Status"}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="payment-controls-row">
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={resetDonation}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Change Amount / Details</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: PAYMENT VERIFIED & OFFICIAL RECEIPT */}
+          {payStep === "verified" && verifiedResult && (
+            <div className="donation-success-panel glass">
+              <div className="success-icon-banner">
+                <CheckCircle2 size={44} color="#059669" />
+                <h3>Thank You for Your Generous Contribution!</h3>
+                <p>Your payment has been officially verified and recorded in the society records.</p>
+              </div>
+
+              <div className="verified-receipt-meta-box">
+                <div className="receipt-row">
+                  <span>Official Receipt Number:</span>
+                  <strong className="receipt-num">{verifiedResult.receiptNumber}</strong>
+                </div>
+                <div className="receipt-row">
+                  <span>Contribution Amount:</span>
+                  <strong>₹{Number(paymentData?.amount || 0).toLocaleString("en-IN")}</strong>
+                </div>
+                <div className="receipt-row">
+                  <span>Donor Name:</span>
+                  <span>{fullName}</span>
+                </div>
+                <div className="receipt-row">
+                  <span>Registered Email:</span>
+                  <span>{email}</span>
+                </div>
+                <div className="receipt-row">
+                  <span>Email Delivery:</span>
+                  <span className="email-status-text">
+                    {verifiedResult.emailStatus === "sent" ? (
+                      <span style={{ color: "#059669" }}>✓ Official PDF receipt dispatched to your inbox</span>
+                    ) : (
+                      <span>ℹ Receipt saved to database. PDF download ready below</span>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div className="receipt-actions-row">
+                {verifiedResult.receiptDownloadUrl && (
+                  <a
+                    href={verifiedResult.receiptDownloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="button primary"
+                  >
+                    <Download size={16} />
+                    <span>Download Official PDF Receipt</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={resetDonation}
+                >
+                  <Heart size={14} />
+                  <span>Make Another Contribution</span>
+                </button>
+                <Link to="/" className="button secondary">
+                  <span>Return to Home</span>
+                </Link>
+              </div>
+            </div>
+          )}
         </Reveal>
+
+        {/* Right-Hand Impact Card */}
         <Reveal className="glass impact-card">
           <h2>{c.donate.impact}</h2>
+          <p style={{ fontSize: "13px", color: "var(--muted)", margin: "-8px 0 16px" }}>
+            Click any impact tier below to instantly set your contribution amount:
+          </p>
           {c.donate.impacts.map((item) => (
             <button
               type="button"
               key={item.amount}
-              className="impact-item"
+              className={`impact-item ${amount === item.amount ? "selected-impact" : ""}`}
               onClick={() => {
-                form.setValue("amount", item.amount, { shouldValidate: true });
-                document.querySelector('input[type="number"]')?.focus();
+                handleSelectPreset(item.amount);
+                if (payStep !== "form") resetDonation();
               }}
             >
               <strong>₹{item.amount.toLocaleString("en-IN")}</strong>
               <span>{item.text}</span>
             </button>
           ))}
+
+          <div className="tax-exemption-badge glass" style={{ marginTop: "24px", padding: "14px", borderRadius: "10px", border: "1px solid rgba(13, 107, 97, 0.3)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, color: "var(--primary)" }}>
+              <ShieldCheck size={18} />
+              <span>Statutory Compliance &amp; 80G Benefit</span>
+            </div>
+            <p style={{ margin: "6px 0 0", fontSize: "12px", color: "var(--muted)", lineHeight: 1.5 }}>
+              All donations made to Agni Rural Welfare Society are eligible for tax deductions under relevant charitable trust guidelines. Official receipts carry the society registration number and digital verification seal.
+            </p>
+          </div>
         </Reveal>
       </div>
-      {result && (
-        <Success
-          result={result}
-          title="Your Donation / Support Form is Submitted Successfully!"
-          onClose={() => setResult(null)}
-        />
-      )}
     </Page>
   );
 }
@@ -624,16 +1139,24 @@ export function InternshipForm() {
         body: formData(values),
       });
       setResult(data);
+      const exactCategory = "ALUMNI & INTERN";
+      const submittedIST = formatIST(data.submittedAt || data.createdAt || new Date(), true);
       showSuccessPopup({
-        heading: "Internship & Alumni Application Submitted Successfully!",
-        message: "Your application has been received and forwarded to our evaluation committee.",
-        category: "intern",
+        heading: "Registration Submitted Successfully!",
+        message: "Thank you for registering with AGNI Rural Welfare Society.",
+        category: exactCategory,
         referenceId: data.registrationId || data._id,
         applicantName: values.fullName,
+        noteTitle: "Administrative Verification",
+        noteDesc: "Your application has been received and will be verified by the AGNI Rural Welfare Society administration team.",
         details: [
-          { label: "Position Applied", value: values.position || "Internship" },
+          { label: "Registration Type", value: exactCategory },
+          { label: "Submission Date & Time (IST)", value: submittedIST },
+          { label: "Applicant Name", value: values.fullName },
+          { label: "Application ID / Ref", value: data.registrationId || data._id || "Recorded" },
+          { label: "Position Applied", value: values.position || "Alumni & Internship" },
           { label: "Email Address", value: values.email },
-          { label: "Contact Phone", value: values.phone },
+          { label: "Application Status", value: "Pending Verification" },
         ],
       });
       form.reset();
@@ -720,16 +1243,23 @@ export function Enrollment() {
     try {
       const data = await api("/cadets", { method: "POST", body: formData(values) });
       setResult(data);
+      const exactCategory = "CADET";
+      const submittedIST = formatIST(data.submittedAt || data.createdAt || new Date(), true);
       showSuccessPopup({
-        heading: "Cadet Enrollment Submitted Successfully!",
-        message: "Your cadet enrollment application has been recorded in our official battalion records.",
-        category: "cadet",
+        heading: "Registration Submitted Successfully!",
+        message: "Thank you for registering with AGNI Rural Welfare Society.",
+        category: exactCategory,
         referenceId: data.registrationId || data._id,
         applicantName: values.fullName,
+        noteTitle: "Administrative Verification",
+        noteDesc: "Your application has been received and will be verified by the AGNI Rural Welfare Society administration team.",
         details: [
-          { label: "Cadet Registration ID", value: data.registrationId || "Assigned" },
+          { label: "Registration Type", value: exactCategory },
+          { label: "Submission Date & Time (IST)", value: submittedIST },
+          { label: "Applicant Name", value: values.fullName },
+          { label: "Cadet Registration ID", value: data.registrationId || data._id || "Assigned" },
           { label: "Email Address", value: values.email },
-          { label: "Contact Phone", value: values.phone },
+          { label: "Application Status", value: "Pending Verification" },
         ],
       });
       form.reset();
@@ -912,10 +1442,19 @@ export function DigitalIdCard3D({ record = {}, onDownload, allowDownload = true,
   const categoryRaw = record.type || record.registrationType || record.category || "Member";
   const isCadet = /cadet/i.test(categoryRaw);
   const isVolunteer = /volunteer/i.test(categoryRaw);
-  const isIntern = /intern|alumni/i.test(categoryRaw);
-  const isMember = !isCadet && !isVolunteer && !isIntern;
+  const isAlumniOrIntern = /alumni|intern/i.test(categoryRaw);
 
-  const designation = isCadet ? "CADET" : isVolunteer ? "VOLUNTEER" : isIntern ? "INTERN & ALUMNI" : "MEMBER";
+  const exactCategory = isCadet
+    ? "CADET"
+    : isVolunteer
+      ? "VOLUNTEER"
+      : isAlumniOrIntern
+        ? "ALUMNI & INTERN"
+        : "MEMBER";
+
+  const designation = exactCategory;
+  const roleLabel = isCadet ? "Cadet Name" : isVolunteer ? "Volunteer Name" : isAlumniOrIntern ? "Applicant Name" : "Name";
+  const roleHeaderBanner = exactCategory;
 
   const formatIST = (input) => {
     if (!input) return "—";
@@ -927,7 +1466,74 @@ export function DigitalIdCard3D({ record = {}, onDownload, allowDownload = true,
   const rank = record.rank || record.position || designation;
   const institution = record.troopNo || record.institution || record.school || record.institute || record.details?.institution || record.registrationDetails?.institution || "ARWS Center";
   const guardian = record.guardian || record.fatherName || record.details?.guardian || record.registrationDetails?.guardian || "—";
-  const address = record.address || record.residentialAddress || record.details?.address || record.registrationDetails?.address || "—";
+  
+  const resolveFullAddress = (rec) => {
+    if (!rec) return "—";
+    const candidates = [
+      rec.address,
+      rec.residentialAddress,
+      rec.currentAddress,
+      rec.permanentAddress,
+      rec.memberAddress,
+      rec.cadetAddress,
+      rec.details?.address,
+      rec.details?.residentialAddress,
+      rec.details?.currentAddress,
+      rec.details?.memberAddress,
+      rec.details?.permanentAddress,
+      rec.registrationDetails?.address,
+      rec.registrationDetails?.memberAddress,
+      rec.registrationDetails?.currentAddress,
+      rec.registrationDetails?.residentialAddress,
+      rec.registrationDetails?.permanentAddress,
+      rec.data?.address,
+      rec.data?.residentialAddress,
+      rec.data?.currentAddress,
+      rec.data?.memberAddress,
+    ];
+    let base = "";
+    for (const c of candidates) {
+      if (typeof c === "string" && c.trim()) {
+        base = c.trim();
+        break;
+      }
+    }
+    const getSub = (k) => {
+      const v = rec[k] ?? rec.details?.[k] ?? rec.registrationDetails?.[k] ?? rec.data?.[k];
+      return typeof v === "string" && v.trim() ? v.trim() : "";
+    };
+    const village = getSub("village");
+    const postOffice = getSub("postOffice");
+    const tehsil = getSub("tehsil");
+    const policeStation = getSub("policeStation");
+    const district = getSub("district");
+    const state = getSub("state");
+    const pin = getSub("pinCode") || getSub("pincode") || getSub("pin");
+
+    if (base) {
+      let sup = base;
+      if (village && !sup.toLowerCase().includes(village.toLowerCase())) sup = `Vill: ${village}, ${sup}`;
+      if (postOffice && !sup.toLowerCase().includes(postOffice.toLowerCase())) sup += `, P.O: ${postOffice}`;
+      if (tehsil && !sup.toLowerCase().includes(tehsil.toLowerCase())) sup += `, Tehsil: ${tehsil}`;
+      if (policeStation && !sup.toLowerCase().includes(policeStation.toLowerCase())) sup += `, P.S: ${policeStation}`;
+      if (district && !sup.toLowerCase().includes(district.toLowerCase())) sup += `, Dist: ${district}`;
+      if (state && !sup.toLowerCase().includes(state.toLowerCase())) sup += `, ${state}`;
+      if (pin && !sup.includes(pin)) sup += ` - ${pin}`;
+      return sup;
+    }
+
+    const parts = [];
+    if (village) parts.push(`Vill: ${village}`);
+    if (postOffice) parts.push(`P.O: ${postOffice}`);
+    if (tehsil) parts.push(`Tehsil: ${tehsil}`);
+    if (policeStation) parts.push(`P.S: ${policeStation}`);
+    if (district) parts.push(`Dist: ${district}`);
+    if (state) parts.push(state);
+    if (pin) parts.push(`PIN: ${pin}`);
+    return parts.length ? parts.join(", ") : "—";
+  };
+
+  const address = resolveFullAddress(record);
   const blood = record.bloodGroup || record.details?.bloodGroup || record.registrationDetails?.bloodGroup || "—";
   const dob = formatIST(record.dob || record.details?.dob || record.registrationDetails?.dob);
   const nationality = record.citizenship || record.nationality || "Indian";
@@ -969,18 +1575,16 @@ export function DigitalIdCard3D({ record = {}, onDownload, allowDownload = true,
                 <h4 className="id-card-brand-title">AGNI RURAL WELFARE SOCIETY</h4>
                 <p className="id-card-govt-regd">Govt. Regd. No. : S/1L/55059</p>
                 <div className="id-card-main-title">OFFICIAL IDENTITY CARD</div>
-                <p className="id-card-motto">Motto: Bravery, Unity &amp; Discipline</p>
-                <div className="id-card-security-badge" aria-hidden="true">
-                  <ShieldCheck size={10} />
-                  <span>SECURE AI VERIFIED</span>
+                <div className={`id-card-role-header-banner banner-${isCadet ? 'cadet' : isVolunteer ? 'volunteer' : isAlumniOrIntern ? 'alumni' : 'member'}`}>
+                  <span className="id-card-banner-sym">&amp;</span>
+                  <span className="id-card-banner-text">{roleHeaderBanner}</span>
+                  <span className="id-card-banner-sym">&amp;</span>
                 </div>
+                <p className="id-card-motto">Motto: Bravery, Unity &amp; Discipline</p>
               </div>
 
-              <div className="id-card-categories-row">
-                <span className={`cat-item ${isMember ? "active" : ""}`}>MEMBER [{isMember ? "✓" : " "}]</span>
-                <span className={`cat-item ${isCadet ? "active" : ""}`}>CADET [{isCadet ? "✓" : " "}]</span>
-                <span className={`cat-item ${isVolunteer ? "active" : ""}`}>VOLUNTEER [{isVolunteer ? "✓" : " "}]</span>
-                <span className={`cat-item ${isIntern ? "active" : ""}`}>INTERN & ALUMNI [{isIntern ? "✓" : " "}]</span>
+              <div className="id-card-categories-row id-card-single-category">
+                <span className={`cat-item active cat-${isCadet ? 'cadet' : isVolunteer ? 'volunteer' : isAlumniOrIntern ? 'alumni' : 'member'}`}>● {designation}</span>
               </div>
 
               <div className="id-card-front-body">
@@ -1005,7 +1609,7 @@ export function DigitalIdCard3D({ record = {}, onDownload, allowDownload = true,
 
                 <div className="id-card-fields-front">
                   <div className="id-card-row">
-                    <span className="id-card-label">Name</span>
+                    <span className="id-card-label">{roleLabel}</span>
                     <span className="id-card-dots" />
                     <span className="id-card-val">{name}</span>
                   </div>
@@ -1034,7 +1638,7 @@ export function DigitalIdCard3D({ record = {}, onDownload, allowDownload = true,
 
               <div className="id-card-signature-line">
                 <span className="id-card-crypto-pill">ENCRYPTED ID: {cryptoHash}</span>
-                <span>Signature of Issuing Authority : ____________________</span>
+                <span className="id-card-auth-seal-text">Official Digital ID · AGNI RURAL WELFARE SOCIETY</span>
               </div>
             </div>
           </div>
@@ -1059,10 +1663,10 @@ export function DigitalIdCard3D({ record = {}, onDownload, allowDownload = true,
                   <span className="id-card-dots" />
                   <span className="id-card-val">{guardian}</span>
                 </div>
-                <div className="id-card-row full">
+                <div className="id-card-row full id-card-address-row">
                   <span className="id-card-label">Address:</span>
                   <span className="id-card-dots" />
-                  <span className="id-card-val" style={{ maxWidth: "340px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{address}</span>
+                  <span className="id-card-val id-card-address-val" title={address}>{address}</span>
                 </div>
                 <div className="id-card-row">
                   <span className="id-card-label">Blood Group:</span>
@@ -1105,6 +1709,29 @@ export function DigitalIdCard3D({ record = {}, onDownload, allowDownload = true,
                   <div className="id-card-back-disclaimer">
                     This card remains society property. If found, please return to address above.
                   </div>
+                </div>
+
+                <div className="id-card-secretary-box">
+                  <div className="id-card-sec-badge">AUTHORIZED SIGNATORY</div>
+                  <div className="id-card-sec-frame">
+                    <img
+                      src="/assets/approval-signature.png"
+                      alt="Secretary Signature"
+                      className="id-card-sec-img"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                        const sib = e.currentTarget.nextElementSibling;
+                        if (sib) sib.style.display = "block";
+                      }}
+                    />
+                    <div className="id-card-sec-placeholder" style={{ display: "none" }}>
+                      <span className="id-card-sec-rule" />
+                      <small>( Authorized Secretary Signature )</small>
+                    </div>
+                  </div>
+                  <div className="id-card-sec-designation">Secretary</div>
+                  <div className="id-card-sec-org">AGNI RURAL WELFARE SOCIETY</div>
+                  <div className="id-card-sec-sub">Govt. Regd. Verified Signatory</div>
                 </div>
 
                 <div className="id-card-qr-box">
@@ -1298,27 +1925,157 @@ export function Member() {
 }
 export function Verify() {
   const { id } = useParams();
-  const [data, setData] = useState(null),
-    [error, setError] = useState(null);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
     setData(null);
     setError(null);
+    setLoading(true);
     api(`/verify/${encodeURIComponent(id)}`)
-      .then(setData)
-      .catch(setError);
+      .then((res) => {
+        setData(res);
+      })
+      .catch((err) => {
+        setError(err);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, [id]);
+
+  const handleDownload = () => {
+    const regNo = data?.registrationNumber || data?.memberId || id;
+    window.open(`/api/verify/${encodeURIComponent(regNo)}/download`, "_blank");
+  };
+
+  const cardRecord = data?.cardRecord || {
+    ...(data || {}),
+    registrationNumber: data?.registrationNumber || data?.memberId || id,
+    registrationId: data?.registrationNumber || data?.memberId || id,
+    fullName: data?.fullName,
+    type: data?.category,
+    category: data?.category,
+    photoUrl: data?.photoUrl,
+  };
+
   return (
-    <Page title={c.demo.verify}>
-      <div className="glass verify-card">
-        <ErrorMessage error={error} />
-        {!data && !error && <p role="status">{c.demo.loading}</p>}
+    <Page title="Official Credential Verification">
+      <div className="verify-page-container">
+        {loading && (
+          <div className="glass verify-card" style={{ textAlign: "center", padding: "40px 20px" }}>
+            <RotateCw className="spin" size={36} style={{ color: "var(--primary)", margin: "0 auto 16px" }} />
+            <h3>Verifying Official Credential...</h3>
+            <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+              Querying Agni Rural Welfare Society Central Verification Registry
+            </p>
+          </div>
+        )}
+
+        {error && (
+          <div className="glass verify-card" style={{ textAlign: "center", padding: "40px 20px", maxWidth: "600px", margin: "0 auto" }}>
+            <XCircle size={52} style={{ color: "var(--danger, #ef4444)", margin: "0 auto 16px" }} />
+            <h2 style={{ color: "var(--danger, #ef4444)", margin: "0 0 10px" }}>Verification Failed</h2>
+            <p style={{ color: "var(--text-muted)", fontSize: "15px", marginBottom: "20px" }}>
+              No active or approved identity record was found matching credential identifier <code>{id}</code>.
+            </p>
+            <p style={{ fontSize: "13px", color: "var(--text-muted)" }}>
+              If you believe this is an error, please ensure the credential number was typed correctly or contact the Agni Rural Welfare Society administration helpline (+91 9433834013).
+            </p>
+            <div style={{ marginTop: "24px" }}>
+              <Link to="/" className="button secondary">Return to Home</Link>
+            </div>
+          </div>
+        )}
+
         {data && (
-          <>
-            <CheckCircle2 className="success-icon" size={50} />
-            <h2>{c.demo.verified}</h2>
-            <p>{data.fullName}</p>
-            <code>{data.memberId}</code>
-          </>
+          <div className="verify-result-wrapper">
+            {/* OFFICIAL VERIFICATION BADGE BANNER */}
+            <div className="verify-badge-banner">
+              <div className="verify-badge-icon">
+                <CheckCircle2 size={36} />
+              </div>
+              <div className="verify-badge-text">
+                <div className="verify-badge-top">GOVERNMENT REGISTERED SOCIETY · S/1L/55059</div>
+                <h2 className="verify-badge-title">OFFICIALLY VERIFIED IDENTITY CARD</h2>
+                <div className="verify-badge-sub">
+                  Authentic credential confirmed active in Agni Rural Welfare Society official database.
+                </div>
+              </div>
+            </div>
+
+            {/* INTERACTIVE 3D DIGITAL ID CARD PREVIEW */}
+            <div className="verify-card-preview-section">
+              <div className="verify-section-header">
+                <h3>Official Double-Sided Digital ID Card Preview</h3>
+                <p>Tap or move over the card to inspect Front and Back. Alternates automatically every 5 seconds.</p>
+              </div>
+
+              <DigitalIdCard3D
+                record={cardRecord}
+                allowDownload={true}
+                onDownload={handleDownload}
+              />
+            </div>
+
+            {/* DOWNLOAD & PRINT ACTION BAR */}
+            <div className="verify-action-bar">
+              <button
+                type="button"
+                className="button primary verify-download-btn"
+                onClick={handleDownload}
+              >
+                <Download size={18} /> Download Official PDF ID Card
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => window.print()}
+              >
+                <Printer size={16} /> Print Credential
+              </button>
+            </div>
+
+            {/* DETAILED CREDENTIAL SUMMARY TABLE */}
+            <div className="verify-details-card glass">
+              <h4 className="verify-details-title">Verified Member Information</h4>
+              <div className="verify-grid">
+                <div className="verify-grid-item">
+                  <span className="verify-grid-label">Full Name</span>
+                  <span className="verify-grid-val">{data.fullName}</span>
+                </div>
+                <div className="verify-grid-item">
+                  <span className="verify-grid-label">Registration Number</span>
+                  <span className="verify-grid-val highlight-reg">{data.registrationNumber || data.memberId}</span>
+                </div>
+                <div className="verify-grid-item">
+                  <span className="verify-grid-label">Category / Role</span>
+                  <span className="verify-grid-val badge-val">{data.category || data.type}</span>
+                </div>
+                <div className="verify-grid-item">
+                  <span className="verify-grid-label">Institution / Troop</span>
+                  <span className="verify-grid-val">{data.institution || "Agni Rural Welfare Society"}</span>
+                </div>
+                <div className="verify-grid-item full-width">
+                  <span className="verify-grid-label">Registered Residential Address</span>
+                  <span className="verify-grid-val">{data.address || "—"}</span>
+                </div>
+                <div className="verify-grid-item">
+                  <span className="verify-grid-label">Date of Enrollment</span>
+                  <span className="verify-grid-val">{data.enrollmentDate ? new Date(data.enrollmentDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" }) : "—"}</span>
+                </div>
+                <div className="verify-grid-item">
+                  <span className="verify-grid-label">Validity</span>
+                  <span className="verify-grid-val">{data.validUntil ? (String(data.validUntil).toLowerCase() === "permanent" ? "Permanent" : new Date(data.validUntil).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" })) : "Permanent"}</span>
+                </div>
+                <div className="verify-grid-item full-width">
+                  <span className="verify-grid-label">Issuing Authority</span>
+                  <span className="verify-grid-val">Secretary · AGNI RURAL WELFARE SOCIETY (Govt. Regd. No. S/1L/55059)</span>
+                </div>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </Page>
@@ -1403,6 +2160,159 @@ function EmailStatusCard({ item, busy, onRetry }) {
   );
 }
 
+export function DocumentPreviewModal({ file, onClose }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [blobUrl, setBlobUrl] = useState(null);
+  const [mimeType, setMimeType] = useState(file?.mimetype || "");
+
+  useEffect(() => {
+    if (!file?.fileId) return;
+    let active = true;
+    let url = null;
+    setLoading(true);
+    setError(null);
+
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token") || "";
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    fetch(`/api/files/${file.fileId}${token ? `?token=${encodeURIComponent(token)}` : ""}`, {
+      headers,
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`Failed to load file (${res.status} ${res.statusText})`);
+        }
+        const blob = await res.blob();
+        if (!active) return;
+        const detectedType = blob.type || file.mimetype || "";
+        setMimeType(detectedType);
+        url = URL.createObjectURL(blob);
+        setBlobUrl(url);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message || "Failed to load document preview");
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
+  if (!file) return null;
+
+  const fileName = file.name || file.filename || "Submitted Document";
+  const isPdf = /pdf/i.test(mimeType) || /\.pdf$/i.test(fileName);
+  const isImage = /image\//i.test(mimeType) || /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(fileName);
+  const fileSizeKb = file.size ? Math.round(file.size / 1024) : null;
+  const token = sessionStorage.getItem("token") || localStorage.getItem("token") || "";
+  const directDownloadUrl = `/api/files/${file.fileId}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+
+  return (
+    <div className="doc-preview-modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="doc-preview-modal-dialog" onClick={(e) => e.stopPropagation()}>
+        {/* Header toolbar */}
+        <div className="doc-preview-header">
+          <div className="doc-preview-title-box">
+            <FileText size={18} className="doc-preview-icon" />
+            <div>
+              <h3 className="doc-preview-filename" title={fileName}>{fileName}</h3>
+              <div className="doc-preview-meta">
+                <span className="doc-preview-type">{isPdf ? "PDF Document" : isImage ? "Image Preview" : mimeType || "Document"}</span>
+                {fileSizeKb && <span className="doc-preview-size"> • {fileSizeKb} KB</span>}
+              </div>
+            </div>
+          </div>
+          <div className="doc-preview-actions">
+            <a
+              href={blobUrl || directDownloadUrl}
+              download={file.filename || fileName}
+              className="button secondary doc-action-btn"
+              title="Download Document"
+            >
+              <Download size={15} />
+              <span>Download</span>
+            </a>
+            <button
+              type="button"
+              className="button secondary doc-action-btn doc-close-btn"
+              onClick={onClose}
+              title="Close Preview"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        {/* Content body */}
+        <div className="doc-preview-body">
+          {loading && (
+            <div className="doc-preview-loading">
+              <RefreshCw size={28} className="spin" />
+              <p>Loading document preview...</p>
+            </div>
+          )}
+
+          {error && (
+            <div className="doc-preview-error">
+              <AlertTriangle size={36} color="#ef4444" />
+              <h4>Unable to Preview Document</h4>
+              <p>{error}</p>
+              <p className="doc-error-sub">You can still download the file directly to your device.</p>
+              <a
+                href={directDownloadUrl}
+                download={file.filename || fileName}
+                className="button primary"
+                style={{ marginTop: "12px" }}
+              >
+                <Download size={15} /> Download Document
+              </a>
+            </div>
+          )}
+
+          {!loading && !error && isPdf && (
+            <iframe
+              src={blobUrl}
+              title={fileName}
+              className="doc-preview-iframe"
+            />
+          )}
+
+          {!loading && !error && isImage && (
+            <div className="doc-preview-image-container">
+              <img
+                src={blobUrl}
+                alt={fileName}
+                className="doc-preview-image"
+              />
+            </div>
+          )}
+
+          {!loading && !error && !isPdf && !isImage && (
+            <div className="doc-preview-unsupported">
+              <FileText size={48} color="#0d6b61" />
+              <h4>File Format Not Supported for Inline Preview</h4>
+              <p>This file type ({mimeType || "application/octet-stream"}) cannot be rendered directly inside the browser viewer.</p>
+              <a
+                href={blobUrl || directDownloadUrl}
+                download={file.filename || fileName}
+                className="button primary"
+                style={{ marginTop: "12px" }}
+              >
+                <Download size={15} /> Download File ({fileSizeKb ? `${fileSizeKb} KB` : "Document"})
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Admin() {
   const { logout } = useAuth();
   const { showConfirmation, showSuccessPopup } = useConfirmationDialog();
@@ -1438,6 +2348,7 @@ export function Admin() {
   const [detailsModalItem, setDetailsModalItem] = useState(null);
   const [cardModalItem, setCardModalItem] = useState(null);
   const [acceptModalItem, setAcceptModalItem] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
   const [acceptRegNo, setAcceptRegNo] = useState("");
   const [acceptValidFrom, setAcceptValidFrom] = useState("");
   const [acceptValidUntil, setAcceptValidUntil] = useState("");
@@ -1446,10 +2357,10 @@ export function Admin() {
 
   const getSuggestedRegNo = (item) => {
     if (!item) return "";
-    const cat = item.category || "Member";
-    const prefix = /cadet/i.test(cat) ? "CAD" : /volunteer/i.test(cat) ? "VOL" : /intern|alumni/i.test(cat) ? "INT" : "MEM";
+    const cat = item.category || item.type || "Member";
+    const prefix = /cadet/i.test(cat) ? "CAD" : /volunteer/i.test(cat) ? "VOL" : /alumni/i.test(cat) ? "ALU" : /intern/i.test(cat) ? "INT" : "MEM";
     const year = new Date().getFullYear();
-    return `ARWS/${prefix}/${year}/001`;
+    return `AGNI-${prefix}-${year}-0001`;
   };
 
   useEffect(() => {
@@ -1483,7 +2394,7 @@ export function Admin() {
     setLoading(true);
     setError(null);
 
-    if (tab === "content-drafter" || tab === "calendar") {
+    if (tab === "content-drafter" || tab === "calendar" || tab === "epfo" || tab === "donations") {
       api("/admin/stats")
         .then((s) => {
           if (live) setStats(s);
@@ -1525,10 +2436,20 @@ export function Admin() {
     return loadData();
   }, [tab]);
 
-  const formatIST = (input) => {
+  const formatIST = (input, includeSeconds = true) => {
     if (!input) return "—";
     const d = new Date(input);
-    return Number.isNaN(d.valueOf()) ? String(input) : d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+    if (Number.isNaN(d.valueOf())) return String(input);
+    return d.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: includeSeconds ? "2-digit" : undefined,
+      hour12: true,
+    });
   };
 
   const handleOpenAccept = (item) => {
@@ -1594,6 +2515,8 @@ export function Admin() {
           { label: "Applicant Name", value: acceptModalItem.fullName },
           { label: "Registration Type", value: acceptModalItem.category },
           { label: "Assigned Regd. No.", value: res.registrationNumber || res.registrationId },
+          { label: "Email Address", value: acceptModalItem.email || "—" },
+          { label: "Phone Number", value: acceptModalItem.phone || "—" },
           { label: "Valid From", value: res.validFrom || acceptValidFrom },
           { label: "Valid Until", value: res.validUntil || acceptValidUntil },
         ],
@@ -1640,8 +2563,10 @@ export function Admin() {
         onAction: () => setCardModalItem(updated),
         details: [
           { label: "Applicant Name", value: item.fullName },
-          { label: "Registration ID", value: updated.registrationNumber || item.registrationNumber || item.registrationId },
-          { label: "Status", value: "Verified & Generated" },
+          { label: "Assigned Regd. No.", value: updated.registrationNumber || item.registrationNumber || item.registrationId },
+          { label: "Registration Type", value: item.category },
+          { label: "Approval Status", value: "Verified & Approved" },
+          { label: "Digital Card", value: "Generated (2-Sided QR)" },
         ],
       });
     } catch (e) {
@@ -1678,7 +2603,16 @@ export function Admin() {
           type: "success",
           title: "Approval Email Successfully Delivered",
           message: `Official acceptance notice and verified 2-sided digital ID card have been delivered through the configured SMTP provider to ${item.email}.`,
+          category: (item.category || "member").toLowerCase(),
+          referenceId: item.registrationNumber || item.registrationId,
+          applicantName: item.fullName,
           actionText: "Done",
+          details: [
+            { label: "Applicant Name", value: item.fullName },
+            { label: "Recipient Email", value: item.email },
+            { label: "Registration No.", value: item.registrationNumber || item.registrationId },
+            { label: "Delivery Status", value: "Delivered via SMTP" },
+          ],
         });
       } else if (res.notConfigured || res.approvalEmailStatus === "not_configured") {
         setToastNotice(`ℹ Approval email recorded. (Real SMTP requires credentials in server/.env).`);
@@ -1737,7 +2671,16 @@ export function Admin() {
         type: "warning",
         title: "Application Declined",
         message: `Application for ${declineModalItem.fullName} has been recorded as declined.`,
+        category: (declineModalItem.category || "member").toLowerCase(),
+        applicantName: declineModalItem.fullName,
+        referenceId: declineModalItem.registrationNumber || declineModalItem.registrationId,
         actionText: "Close",
+        details: [
+          { label: "Applicant Name", value: declineModalItem.fullName },
+          { label: "Registration Type", value: declineModalItem.category },
+          { label: "Status", value: "Declined" },
+          { label: "Decline Reason", value: declineReason.trim() || "No specific reason provided" },
+        ],
       });
     } catch (e) {
       setError(e);
@@ -1906,13 +2849,17 @@ export function Admin() {
     if (tab === "gallery" || tab === "pledges") return true;
 
     // Tab category filter
-    if (tab === "members" && item.category !== "Members") return false;
-    if (tab === "cadets" && item.category !== "Cadets") return false;
-    if (tab === "volunteers" && item.category !== "Volunteers") return false;
-    if (tab === "interns" && item.category !== "Intern & Alumni") return false;
+    const itemCat = String(item.category || item.type || "").toUpperCase();
+    if (tab === "members" && !itemCat.includes("MEMBER")) return false;
+    if (tab === "cadets" && !itemCat.includes("CADET")) return false;
+    if (tab === "volunteers" && !itemCat.includes("VOLUNTEER")) return false;
+    if (tab === "interns" && !itemCat.includes("INTERN") && !itemCat.includes("ALUMNI")) return false;
 
     // Dropdown category filter
-    if (tab === "all" && categoryFilter !== "all" && item.category !== categoryFilter) return false;
+    if (tab === "all" && categoryFilter !== "all") {
+      const filterUpper = categoryFilter.toUpperCase();
+      if (!itemCat.includes(filterUpper) && !itemCat.startsWith(filterUpper.slice(0, 4))) return false;
+    }
 
     // Status filter
     if (statusFilter !== "all" && item.status !== statusFilter) return false;
@@ -1982,10 +2929,12 @@ export function Admin() {
     { id: "cadets", label: "Cadets" },
     { id: "volunteers", label: "Volunteers" },
     { id: "interns", label: "Intern & Alumni" },
+    { id: "donations", label: "Donation Management" },
     { id: "pledges", label: "Pledges" },
     { id: "gallery", label: "Gallery" },
     { id: "content-drafter", label: "Content Drafter" },
     { id: "calendar", label: "Festivals & Seasons" },
+    { id: "epfo", label: "EPFO Management" },
   ];
 
   return (
@@ -2054,7 +3003,7 @@ export function Admin() {
             </button>
           ))}
         </div>
-        {tab !== "gallery" && tab !== "content-drafter" && tab !== "calendar" && (
+        {tab !== "gallery" && tab !== "content-drafter" && tab !== "calendar" && tab !== "epfo" && tab !== "donations" && (
           <Action className="secondary" onClick={exportCSV} disabled={busy}>
             <Download size={17} />
             {c.demo.export}
@@ -2072,7 +3021,7 @@ export function Admin() {
       <ErrorMessage error={error} />
 
       {/* MODULE 1: Advanced Filter & Search Toolbar */}
-      {tab !== "gallery" && tab !== "pledges" && tab !== "content-drafter" && tab !== "calendar" && (
+      {tab !== "gallery" && tab !== "pledges" && tab !== "content-drafter" && tab !== "calendar" && tab !== "epfo" && tab !== "donations" && (
         <div className="admin-filter-container">
           <div className="admin-search-wrap">
             <Search size={16} aria-hidden="true" />
@@ -2094,10 +3043,11 @@ export function Admin() {
                 aria-label="Filter by category"
               >
                 <option value="all">All Categories</option>
-                <option value="Members">Members</option>
-                <option value="Cadets">Cadets</option>
-                <option value="Volunteers">Volunteers</option>
-                <option value="Intern & Alumni">Intern & Alumni</option>
+                <option value="Cadet">Cadet</option>
+                <option value="Member">Member</option>
+                <option value="Volunteer">Volunteer</option>
+                <option value="Alumni">Alumni</option>
+                <option value="Intern">Intern</option>
               </select>
             )}
 
@@ -2237,10 +3187,14 @@ export function Admin() {
 
       {loading ? (
         <p role="status">{c.demo.loading}</p>
+      ) : tab === "donations" ? (
+        <AdminDonationManagement />
       ) : tab === "content-drafter" ? (
         <AdminContentDrafter />
       ) : tab === "calendar" ? (
         <AdminCalendarManagement />
+      ) : tab === "epfo" ? (
+        <AdminEpfoManagement />
       ) : tab === "gallery" ? (
         <>
           <div className="glass application-card">
@@ -2539,6 +3493,28 @@ export function Admin() {
               <button type="button" className="text-button" onClick={() => setDetailsModalItem(null)}>✕ Close</button>
             </div>
 
+            {/* Primary Details Summary Bar */}
+            <div className="applicant-primary-meta-banner">
+              <div className="meta-banner-item">
+                <span className="meta-banner-label">Applicant Name</span>
+                <span className="meta-banner-val">{detailsModalItem.fullName}</span>
+              </div>
+              <div className="meta-banner-item">
+                <span className="meta-banner-label">Registration Type</span>
+                <span className="meta-banner-val">{detailsModalItem.category}</span>
+              </div>
+              <div className="meta-banner-item">
+                <span className="meta-banner-label">Submission Date &amp; Time (IST)</span>
+                <span className="meta-banner-val">{formatIST(detailsModalItem.createdAt, true)}</span>
+              </div>
+              <div className="meta-banner-item">
+                <span className="meta-banner-label">Application Status</span>
+                <span className={`meta-banner-val status-pill status-${detailsModalItem.status}`}>
+                  {detailsModalItem.status?.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
             {/* Photo preview */}
             {detailsModalItem.photoFileId && (
               <div className="app-photo-thumb-container">
@@ -2591,21 +3567,31 @@ export function Admin() {
             {Boolean(detailsModalItem.files?.length) && (
               <div style={{ marginTop: "16px" }}>
                 <h4 style={{ fontSize: "13px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", margin: "0 0 8px" }}>
-                  Uploaded Documents & Proofs
+                  Uploaded Documents &amp; Proofs ({detailsModalItem.files.length})
                 </h4>
                 <div className="app-files-list">
                   {detailsModalItem.files.map((file, idx) => (
-                    <a
-                      key={file.fileId || idx}
-                      href={`/api/files/${file.fileId}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="app-file-chip"
-                    >
-                      <FileText size={14} />
-                      <span>{file.name || file.filename || "Document"}</span>
-                      {file.size && <span style={{ opacity: 0.65 }}>({Math.round(file.size / 1024)} KB)</span>}
-                    </a>
+                    <div key={file.fileId || idx} className="app-file-chip-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDoc(file)}
+                        className="app-file-chip preview-trigger"
+                        title={`Click to preview ${file.name || file.filename || "Document"} inside dashboard`}
+                      >
+                        <FileText size={14} />
+                        <span>{file.name || file.filename || "Document"}</span>
+                        {file.size && <span style={{ opacity: 0.65 }}>({Math.round(file.size / 1024)} KB)</span>}
+                        <Eye size={13} style={{ marginLeft: "4px", opacity: 0.8 }} />
+                      </button>
+                      <a
+                        href={`/api/files/${file.fileId}`}
+                        download={file.filename || file.name || "document"}
+                        className="app-file-download-btn"
+                        title={`Download ${file.name || file.filename || "Document"}`}
+                      >
+                        <Download size={13} />
+                      </a>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -2858,14 +3844,84 @@ export function Admin() {
         </div>
       )}
 
-      {/* MODULE 3: Acceptance Dialog with Regd No & Validity Assignment */}
+      {/* MODULE 3: Acceptance Dialog with Full Applicant Details, Regd No & Validity Assignment */}
       {acceptModalItem && (
-        <div className="admin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="accept-title">
-          <div className="admin-modal-box">
-            <h3 id="accept-title">Accept & Verify Registration</h3>
-            <p>
-              Assign the official Registration Number and Validity period for <strong>{acceptModalItem.fullName}</strong> ({acceptModalItem.category}):
+        <div className="admin-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="accept-title" onClick={() => setAcceptModalItem(null)}>
+          <div className="admin-modal-box admin-accept-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", borderBottom: "1px solid var(--border)", paddingBottom: "10px" }}>
+              <h3 id="accept-title" style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
+                <CheckCircle2 size={20} style={{ color: "var(--success, #10b981)" }} />
+                Accept & Verify Application
+              </h3>
+              <button type="button" className="text-button" onClick={() => setAcceptModalItem(null)}>✕ Close</button>
+            </div>
+
+            <p style={{ margin: "0 0 14px", fontSize: "13.5px", color: "var(--text-muted)" }}>
+              Review applicant details below and assign the official Registration Number and Validity period for <strong>{acceptModalItem.fullName}</strong>:
             </p>
+
+            {/* Applicant Details Summary Card inside Acceptance Modal */}
+            <div className="admin-accept-applicant-card" aria-label="Applicant Details">
+              <div className="accept-applicant-header">
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                  {acceptModalItem.photoFileId ? (
+                    <img
+                      src={`/api/files/${acceptModalItem.photoFileId}`}
+                      alt=""
+                      style={{ width: "42px", height: "42px", borderRadius: "50%", objectFit: "cover", border: "2px solid var(--primary)" }}
+                    />
+                  ) : (
+                    <div style={{ width: "42px", height: "42px", borderRadius: "50%", background: "color-mix(in srgb, var(--primary) 20%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--primary)", fontWeight: "800", fontSize: "16px" }}>
+                      {acceptModalItem.fullName ? acceptModalItem.fullName.charAt(0).toUpperCase() : "A"}
+                    </div>
+                  )}
+                  <div>
+                    <h4 style={{ margin: "0 0 2px", fontSize: "15px", fontWeight: "750", color: "var(--text)" }}>{acceptModalItem.fullName}</h4>
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                      {acceptModalItem.email ? <a href={`mailto:${acceptModalItem.email}`}>{acceptModalItem.email}</a> : "No email"} · {acceptModalItem.phone ? <a href={`tel:${acceptModalItem.phone}`}>{acceptModalItem.phone}</a> : "No phone"}
+                    </div>
+                  </div>
+                </div>
+                <span className={`category-badge ${acceptModalItem.category === "Cadets" ? "cat-cadets" : acceptModalItem.category === "Volunteers" ? "cat-volunteers" : acceptModalItem.category === "Intern & Alumni" ? "cat-interns" : "cat-members"}`}>
+                  {acceptModalItem.category}
+                </span>
+              </div>
+
+              <div className="accept-applicant-details-grid">
+                <div className="accept-detail-item">
+                  <span className="accept-detail-label">Current ID</span>
+                  <span className="accept-detail-val"><code>{acceptModalItem.registrationNumber || acceptModalItem.registrationId || "—"}</code></span>
+                </div>
+                <div className="accept-detail-item">
+                  <span className="accept-detail-label">Submitted On</span>
+                  <span className="accept-detail-val">{formatIST(acceptModalItem.createdAt)}</span>
+                </div>
+                {acceptModalItem.details?.troopName && (
+                  <div className="accept-detail-item">
+                    <span className="accept-detail-label">Troop / Unit</span>
+                    <span className="accept-detail-val">{acceptModalItem.details.troopName}</span>
+                  </div>
+                )}
+                {acceptModalItem.details?.institution && (
+                  <div className="accept-detail-item">
+                    <span className="accept-detail-label">Institution</span>
+                    <span className="accept-detail-val">{acceptModalItem.details.institution}</span>
+                  </div>
+                )}
+                {acceptModalItem.details?.membershipType && (
+                  <div className="accept-detail-item">
+                    <span className="accept-detail-label">Membership Type</span>
+                    <span className="accept-detail-val">{acceptModalItem.details.membershipType}</span>
+                  </div>
+                )}
+                {acceptModalItem.details?.volunteerAreas && (
+                  <div className="accept-detail-item">
+                    <span className="accept-detail-label">Volunteer Area</span>
+                    <span className="accept-detail-val">{Array.isArray(acceptModalItem.details.volunteerAreas) ? acceptModalItem.details.volunteerAreas.join(", ") : String(acceptModalItem.details.volunteerAreas)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
 
             {acceptError && (
               <div className="app-email-banner email-failed" style={{ marginBottom: "14px" }}>
@@ -2875,34 +3931,73 @@ export function Admin() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "18px" }}>
               <div className="input-label-pair">
-                <label htmlFor="regNoInput">Official Registration Number (Regd. No.):</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                  <label htmlFor="regNoInput" style={{ fontWeight: "700", color: "var(--text)" }}>Official Registration Number (Regd. No.):</label>
+                  <button
+                    type="button"
+                    className="text-button"
+                    style={{ fontSize: "11.5px", color: "var(--primary)", fontWeight: "700", textDecoration: "underline", padding: 0 }}
+                    onClick={() => setAcceptRegNo(getSuggestedRegNo(acceptModalItem))}
+                    title="Fill recommended format e.g. ARWS/CAD/2026/001"
+                  >
+                    Auto-suggest Regd. No.
+                  </button>
+                </div>
                 <input
                   id="regNoInput"
                   type="text"
-                  placeholder="e.g. AGNI-MEM-2026-0001"
+                  placeholder="e.g. ARWS/CAD/2026/001"
                   value={acceptRegNo}
                   onChange={(e) => setAcceptRegNo(e.target.value)}
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "9px",
+                    border: "1.5px solid var(--border)",
+                    background: "var(--input-bg, var(--surface))",
+                    color: "var(--text)",
+                    fontWeight: "700",
+                    fontSize: "14px",
+                    letterSpacing: "0.5px",
+                  }}
                 />
-                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Unique official identifier assigned to this registrant.</small>
+                <small style={{ color: "var(--text-muted)", fontSize: "11.5px" }}>Unique official identifier assigned to this registrant.</small>
               </div>
 
               <div className="input-date-pair">
                 <div className="input-label-pair">
-                  <label htmlFor="validFromInput">Valid From:</label>
+                  <label htmlFor="validFromInput" style={{ fontWeight: "700", color: "var(--text)" }}>Valid From:</label>
                   <input
                     id="validFromInput"
                     type="date"
                     value={acceptValidFrom}
                     onChange={(e) => setAcceptValidFrom(e.target.value)}
+                    style={{
+                      padding: "9px 12px",
+                      borderRadius: "9px",
+                      border: "1.5px solid var(--border)",
+                      background: "var(--input-bg, var(--surface))",
+                      color: "var(--text)",
+                      fontWeight: "600",
+                      colorScheme: "light dark",
+                    }}
                   />
                 </div>
                 <div className="input-label-pair">
-                  <label htmlFor="validUntilInput">Valid Until:</label>
+                  <label htmlFor="validUntilInput" style={{ fontWeight: "700", color: "var(--text)" }}>Valid Until:</label>
                   <input
                     id="validUntilInput"
                     type="date"
                     value={acceptValidUntil}
                     onChange={(e) => setAcceptValidUntil(e.target.value)}
+                    style={{
+                      padding: "9px 12px",
+                      borderRadius: "9px",
+                      border: "1.5px solid var(--border)",
+                      background: "var(--input-bg, var(--surface))",
+                      color: "var(--text)",
+                      fontWeight: "600",
+                      colorScheme: "light dark",
+                    }}
                   />
                 </div>
               </div>
@@ -2923,7 +4018,8 @@ export function Admin() {
                 disabled={busy}
                 onClick={handleAcceptConfirm}
               >
-                {busy ? "Processing..." : "Confirm & Accept"}
+                <CheckCircle2 size={16} />
+                {busy ? "Processing..." : "Confirm & Accept Application"}
               </button>
             </div>
           </div>
@@ -3010,6 +4106,14 @@ export function Admin() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Embedded Document Preview Modal */}
+      {previewDoc && (
+        <DocumentPreviewModal
+          file={previewDoc}
+          onClose={() => setPreviewDoc(null)}
+        />
       )}
     </Page>
   );

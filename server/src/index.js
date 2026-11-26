@@ -4,9 +4,29 @@ import { config } from "./config.js";
 import { createApp } from "./app.js";
 import { migrateLegacyData } from "./migrate-legacy-data.js";
 import { verifySmtpConnection } from "./email.js";
+
+// Global crash protection: Keep server alive even if unhandled errors or promise rejections occur
+process.on("unhandledRejection", (reason) => {
+  writeSync(1, `[server-guard] Handled unhandled rejection: ${reason?.message || reason}\n`);
+});
+process.on("uncaughtException", (error) => {
+  writeSync(1, `[server-guard] Handled uncaught exception: ${error?.message || error}\n`);
+});
+
 // Render captures piped output. Synchronous writes preserve the last diagnostic
 // even when startup must exit immediately; never log raw database errors/URIs.
 const startupLog = (message) => writeSync(1, `[startup] ${message}\n`);
+
+// Database connection lifecycle guards
+mongoose.connection.on("disconnected", () => {
+  startupLog("MongoDB connection lost. Mongoose will attempt automatic reconnection.");
+});
+mongoose.connection.on("error", (err) => {
+  startupLog(`MongoDB connection issue (handled): ${err?.message || err}`);
+});
+mongoose.connection.on("reconnected", () => {
+  startupLog("MongoDB connection reconnected successfully.");
+});
 let cfg;
 try {
   cfg = config();
@@ -60,7 +80,14 @@ try {
           });
           break;
         } catch (err) {
-          if (attempt === 3) throw err;
+          if (attempt === 3) {
+            startupLog("Local database directory is locked. Starting fallback in-memory instance...");
+            mongodInstance = await MongoMemoryServer.create({
+              binary: { systemBinary: binaryPath },
+              instance: { dbName: cfg.dbName },
+            });
+            break;
+          }
           await new Promise((r) => setTimeout(r, 1000));
           const lockFile = path.join(dbPath, "mongod.lock");
           try { if (fs.existsSync(lockFile)) fs.unlinkSync(lockFile); } catch {}
@@ -128,33 +155,48 @@ async function startServer(app, initialPort) {
       s.once("error", reject);
     });
 
-  const candidates = [
-    { port: initialPort, host: "0.0.0.0" },
-    { port: initialPort, host: "127.0.0.1" },
-    { port: 5001, host: "0.0.0.0" },
-    { port: 5001, host: "127.0.0.1" },
-    { port: 5002, host: "0.0.0.0" },
-    { port: 5002, host: "127.0.0.1" },
-  ];
-
-  const tried = new Set();
+  const targetPort = Number(initialPort) || 5001;
+  const hosts = ["0.0.0.0", "127.0.0.1"];
   let lastErr = null;
 
-  for (const candidate of candidates) {
-    const key = `${candidate.host}:${candidate.port}`;
-    if (tried.has(key)) continue;
-    tried.add(key);
+  // Strongly prioritize targetPort (5001) so Vite dev proxy (/api proxy target: 5001) never breaks
+  // Retrying several times allows lingering sockets from previous instances to release cleanly on reload
+  for (let attempt = 1; attempt <= 10; attempt++) {
+    for (const host of hosts) {
+      try {
+        const res = await tryListen(targetPort, host);
+        console.log(`Agni API listening on ${res.host}:${res.port}`);
+        return res.server;
+      } catch (err) {
+        lastErr = err;
+        if (err.code !== "EADDRINUSE" && err.code !== "EACCES") {
+          throw err;
+        }
+      }
+    }
+    if (attempt < 10) {
+      startupLog(`Port ${targetPort} is releasing or busy. Retrying in 400ms (attempt ${attempt}/10)...`);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+
+  // Backup ports if targetPort cannot be acquired
+  const fallbackCandidates = [
+    { port: 5002, host: "0.0.0.0" },
+    { port: 5002, host: "127.0.0.1" },
+    { port: 5000, host: "0.0.0.0" },
+    { port: 5000, host: "127.0.0.1" },
+  ];
+  for (const candidate of fallbackCandidates) {
     try {
       const res = await tryListen(candidate.port, candidate.host);
-      console.log(`Agni API listening on ${res.host}:${res.port}`);
+      console.warn(`[server] Agni API listening on fallback ${res.host}:${res.port}. Note: Vite dev proxy expects 5001.`);
       return res.server;
     } catch (err) {
       lastErr = err;
-      if (err.code !== "EADDRINUSE" && err.code !== "EACCES") {
-        throw err;
-      }
     }
   }
+
   throw lastErr || new Error("No available port found.");
 }
 

@@ -188,6 +188,7 @@ export function applyThemeToDOM(theme, explicitMode = null) {
 
   root.dataset.theme = theme.id;
   root.dataset.themeMode = mode;
+  root.dataset.subtheme = mode;
   root.dataset.themeCategory = theme.category;
   root.dataset.themeAi = theme.category === "ai" ? "true" : "false";
 

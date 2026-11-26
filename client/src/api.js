@@ -47,12 +47,23 @@ export async function api(path, options = {}, retry = true) {
       headers.set("Content-Type", "application/json");
     }
   }
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    body,
-    headers,
-    credentials: "include",
-  });
+  let res;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...options,
+      body,
+      headers,
+      credentials: "include",
+    });
+  } catch (netErr) {
+    // If the server is restarting during development or a transient network hiccup occurs,
+    // seamlessly retry GET requests once after 350ms so user interactions never fail
+    if (retry && (!options.method || options.method === "GET")) {
+      await new Promise((r) => setTimeout(r, 350));
+      return api(path, options, false);
+    }
+    throw netErr;
+  }
   if (res.status === 401 && retry && !path.startsWith("/auth/")) {
     const renewed = await refreshSession();
     if (renewed) return api(path, options, false);

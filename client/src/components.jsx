@@ -146,7 +146,7 @@ export function Field({ field, register, error }) {
           {...common}
           type={type === "password" && show ? "text" : type}
           placeholder={placeholder}
-          accept={accept}
+          accept={type === "file" ? "*/*" : accept}
           onChange={type === "file" && /Signature/.test(name) ? (event) => {
             common.onChange(event);
             setFilePreview(event.target.files?.[0] ? URL.createObjectURL(event.target.files[0]) : null);

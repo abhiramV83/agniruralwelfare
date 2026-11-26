@@ -62,7 +62,19 @@ export async function registerAccount(req, res, cfg) {
         status: "pending",
       }, appAttachments);
     }
-    return res.status(201).json(await issueSession(user, res, cfg));
+    const session = await issueSession(user, res, cfg);
+    let exactCat = "MEMBER";
+    if (/cadet/i.test(applicationType)) exactCat = "CADET";
+    else if (/volunteer/i.test(applicationType)) exactCat = "VOLUNTEER";
+    else if (/alumni|intern/i.test(applicationType)) exactCat = "ALUMNI & INTERN";
+
+    return res.status(201).json({
+      ...session,
+      submittedAt: user.createdAt,
+      createdAt: user.createdAt,
+      category: exactCat,
+      registrationType: exactCat,
+    });
   } catch (error) {
     await Promise.all([photo, cv, membershipProof, memberSignature, supportingDocument, workSample].filter(Boolean).map((file) => removeUpload(file)));
     throw error;
@@ -80,8 +92,19 @@ export async function submitRegistrationApplication(req, res, cfg) {
       const saved = await saveUpload(file, folder);
       attachments.push({ name: saved.filename, fileId: saved.fileId, filename: saved.filename, mimetype: saved.mimetype, size: saved.size, bucket: saved.bucket });
     }
+    let exactCat = "MEMBER";
+    if (/cadet/i.test(type)) exactCat = "CADET";
+    else if (/volunteer/i.test(type)) exactCat = "VOLUNTEER";
+    else if (/alumni|intern/i.test(type)) exactCat = "ALUMNI & INTERN";
+
     const result = await createRegistrationApplication({ type, data: encryptSensitiveFields(data, cfg.encryptionKey) }, attachments);
-    return res.status(201).json(result);
+    return res.status(201).json({
+      ...(result?.toObject ? result.toObject() : result),
+      submittedAt: result.createdAt,
+      createdAt: result.createdAt,
+      category: exactCat,
+      registrationType: exactCat,
+    });
   } catch (error) {
     await Promise.all(attachments.map((file) => removeUpload(file)));
     throw error;

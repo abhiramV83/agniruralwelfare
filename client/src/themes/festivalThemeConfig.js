@@ -1,4 +1,4 @@
-/**
+/** 
  * AGNI Rural Welfare Society - Indian Festival Theme Engine Configuration
  * 
  * Provides individual, culturally authentic visual themes for major Indian festivals

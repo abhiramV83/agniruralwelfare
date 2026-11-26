@@ -17,7 +17,12 @@ import {
   Calendar,
   Layers,
   ChevronRight,
-  Info
+  Info,
+  Snowflake,
+  Flower2,
+  Sun,
+  CloudRain,
+  Flame
 } from "lucide-react";
 import { INDIAN_SEASONAL_THEMES, getSeasonalThemeById } from "./seasonalThemeConfig.js";
 import { INDIAN_FESTIVAL_THEMES, getFestivalThemeById, filterFestivalThemes } from "./festivalThemeConfig.js";
@@ -56,14 +61,24 @@ export function SeasonalThemeProvider({ children }) {
     }
   });
 
-  // Re-apply and sync on mount
+  // Re-apply and sync on mount, and re-evaluate automatically as time passes
   useEffect(() => {
-    const resolved = applyResolvedTheme();
-    setActiveTheme(resolved);
+    const updateAutoTheme = () => {
+      const resolved = applyResolvedTheme();
+      setActiveTheme(resolved);
+    };
 
-    // Check smart recommendation
-    const rec = getSmartThemeRecommendation(resolved);
-    setRecommendation(rec);
+    updateAutoTheme();
+
+    // Auto-sync every 15 minutes to adapt seamlessly when date or season advances
+    const timer = setInterval(updateAutoTheme, 15 * 60 * 1000);
+
+    const handleVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        updateAutoTheme();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
 
     // Watch for base theme mode switches (Light/Dark subthemes)
     const observer = new MutationObserver((mutations) => {
@@ -75,7 +90,11 @@ export function SeasonalThemeProvider({ children }) {
     });
     observer.observe(document.documentElement, { attributes: true });
 
-    return () => observer.disconnect();
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      observer.disconnect();
+    };
   }, []);
 
   const handleReturnToOriginal = useCallback(() => {
@@ -156,8 +175,6 @@ export function SeasonalThemeProvider({ children }) {
     <SeasonalThemeContext.Provider value={value}>
       {children}
       {effectsEnabled && <SeasonalAmbienceCanvas effect={activeTheme.theme?.effect} />}
-      <SmartThemeRecommendationBanner />
-      <ThemeSelectorModal />
     </SeasonalThemeContext.Provider>
   );
 }
@@ -194,7 +211,7 @@ export function SeasonalAmbienceCanvas({ effect }) {
     window.addEventListener("resize", handleResize);
 
     // Particle types
-    const particleCount = effect === "rain" ? 40 : 25;
+    const particleCount = effect === "rain" ? 45 : effect === "snow" ? 45 : 30;
     const particles = [];
 
     const isDark = isCurrentModeDark();
@@ -237,11 +254,11 @@ export function SeasonalAmbienceCanvas({ effect }) {
           rotSpeed = (Math.random() - 0.5) * 0.03;
           break;
         case "snow": // Winter / Shishira
-          size = Math.random() * 3.5 + 1.5;
-          speedX = (Math.random() - 0.5) * 0.5;
-          speedY = Math.random() * 0.7 + 0.4;
-          opacity = Math.random() * 0.5 + 0.3;
-          color = dark ? "rgba(224, 242, 254," : "rgba(186, 230, 253,";
+          size = Math.random() * 3.5 + 1.8;
+          speedX = (Math.random() - 0.5) * 0.6;
+          speedY = Math.random() * 0.8 + 0.4;
+          opacity = Math.random() * 0.6 + 0.35;
+          color = dark ? "rgba(224, 242, 254," : "rgba(147, 197, 253,";
           angle = 0;
           rotSpeed = 0;
           break;
@@ -369,8 +386,8 @@ export function SeasonalAmbienceCanvas({ effect }) {
         width: "100%",
         height: "100%",
         pointerEvents: "none",
-        zIndex: 0,
-        opacity: 0.8
+        zIndex: 90,
+        opacity: 0.85
       }}
     />
   );
@@ -380,45 +397,7 @@ export function SeasonalAmbienceCanvas({ effect }) {
  * Discreet smart theme recommendation floating bar
  */
 export function SmartThemeRecommendationBanner() {
-  const { recommendation, applyRecommendation, dismissRecommendation } = useSeasonalTheme();
-
-  if (!recommendation) return null;
-
-  return (
-    <aside
-      className="festive-rec-banner"
-      role="region"
-      aria-label="Seasonal Theme Suggestion"
-    >
-      <div className="festive-rec-content">
-        <span className="festive-rec-icon" aria-hidden="true">
-          <Sparkles size={16} />
-        </span>
-        <div className="festive-rec-text">
-          <strong className="festive-rec-title">{recommendation.themeName}</strong>
-          <span className="festive-rec-desc">{recommendation.message}</span>
-        </div>
-        <div className="festive-rec-actions">
-          <button
-            type="button"
-            className="festive-rec-apply-btn"
-            onClick={() => applyRecommendation(recommendation)}
-          >
-            {recommendation.actionLabel}
-          </button>
-          <button
-            type="button"
-            className="festive-rec-dismiss-btn"
-            onClick={() => dismissRecommendation(recommendation.id)}
-            title="Dismiss suggestion"
-            aria-label="Dismiss recommendation"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      </div>
-    </aside>
-  );
+  return null;
 }
 
 /**
@@ -426,26 +405,7 @@ export function SmartThemeRecommendationBanner() {
  * and opens the Theme Selector on click.
  */
 export function SeasonalThemePill() {
-  const { activeTheme, openSelector } = useSeasonalTheme();
-
-  const isOriginal = activeTheme.mode === "original";
-  const label = isOriginal ? "AGNI Theme" : activeTheme.name;
-
-  return (
-    <button
-      type="button"
-      onClick={openSelector}
-      className={`seasonal-theme-pill ${isOriginal ? "is-original" : "is-festive"}`}
-      title="Customize Indian Seasons & Festival Theme"
-      aria-label={`Current Theme: ${label}. Click to customize season or festival theme.`}
-    >
-      <Palette size={14} className="seasonal-pill-icon" />
-      <span className="seasonal-pill-text">{label}</span>
-      <span className="seasonal-pill-tag">
-        {activeTheme.mode === "auto" ? "Auto" : isOriginal ? "Clean" : "Custom"}
-      </span>
-    </button>
-  );
+  return null;
 }
 
 /**
@@ -454,319 +414,5 @@ export function SeasonalThemePill() {
  * "Return to Original AGNI Theme" button.
  */
 export function ThemeSelectorModal() {
-  const {
-    activeTheme,
-    isSelectorOpen,
-    closeSelector,
-    returnToOriginal,
-    resetToAuto,
-    setSeason,
-    setFestival,
-    effectsEnabled,
-    toggleEffects
-  } = useSeasonalTheme();
-
-  const [activeTab, setActiveTab] = useState("seasons"); // "seasons" | "festivals"
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // Close on Escape key
-  useEffect(() => {
-    if (!isSelectorOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") closeSelector();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSelectorOpen, closeSelector]);
-
-  if (!isSelectorOpen) return null;
-
-  const categories = [
-    "All",
-    "National",
-    "Hindu",
-    "Muslim",
-    "Christian",
-    "Sikh",
-    "Buddhist",
-    "Jain",
-    "Regional & Harvest"
-  ];
-
-  const filteredFestivals = filterFestivalThemes(selectedCategory, searchQuery);
-
-  return (
-    <div
-      className="festive-modal-backdrop"
-      onClick={closeSelector}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="theme-modal-title"
-    >
-      <div
-        className="festive-modal-card"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="festive-modal-header">
-          <div className="festive-modal-heading-group">
-            <div className="festive-modal-badge">
-              <Sparkles size={14} />
-              <span>Cultural & Seasonal Experience</span>
-            </div>
-            <h2 id="theme-modal-title" className="festive-modal-title">
-              Indian Seasonal & Festival Theme Engine
-            </h2>
-            <p className="festive-modal-subtitle">
-              Transform the website atmosphere across Indian Ritus, sacred traditions, and national days while preserving core functionality.
-            </p>
-          </div>
-
-          <div className="festive-modal-header-actions">
-            {/* Instant Return to Original AGNI Theme */}
-            <button
-              type="button"
-              className={`festive-return-original-btn ${activeTheme.mode === "original" ? "is-active" : ""}`}
-              onClick={returnToOriginal}
-              title="Revert to Pristine AGNI Theme without festive overlays"
-            >
-              <RotateCcw size={15} />
-              <span>Return to Original AGNI Theme</span>
-              {activeTheme.mode === "original" && <Check size={14} className="ml-1" />}
-            </button>
-
-            <button
-              type="button"
-              className="festive-modal-close-btn"
-              onClick={closeSelector}
-              aria-label="Close dialog"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        {/* Status Strip & AI Auto Switch */}
-        <div className="festive-status-bar">
-          <div className="festive-status-info">
-            <span className="festive-status-label">Active Experience:</span>
-            <strong className="festive-status-value">
-              {activeTheme.mode === "original" ? "Original AGNI Base Theme" : activeTheme.name}
-            </strong>
-            <span className="festive-status-mode-pill">
-              {activeTheme.mode === "auto" ? "AI Auto (Calendar Synced)" : activeTheme.mode === "original" ? "Original" : "Manual Selection"}
-            </span>
-          </div>
-
-          <div className="festive-status-toggles">
-            <button
-              type="button"
-              className={`festive-auto-sync-btn ${activeTheme.mode === "auto" ? "is-active" : ""}`}
-              onClick={resetToAuto}
-              title="Automatically match today's festival or Indian Ritu"
-            >
-              <Calendar size={14} />
-              <span>Auto-Sync with Indian Calendar</span>
-              {activeTheme.mode === "auto" && <Check size={13} />}
-            </button>
-
-            <label className="festive-effect-toggle" title="Toggle ambient canvas particles">
-              <input
-                type="checkbox"
-                checked={effectsEnabled}
-                onChange={toggleEffects}
-              />
-              <span>Ambient Motifs</span>
-            </label>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="festive-tabs-bar">
-          <button
-            type="button"
-            className={`festive-tab-btn ${activeTab === "seasons" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("seasons")}
-          >
-            <Layers size={16} />
-            <span>6 Traditional Indian Seasons (Ritus)</span>
-          </button>
-          <button
-            type="button"
-            className={`festive-tab-btn ${activeTab === "festivals" ? "is-active" : ""}`}
-            onClick={() => setActiveTab("festivals")}
-          >
-            <Sparkles size={16} />
-            <span>35+ Indian Festival Themes</span>
-          </button>
-        </div>
-
-        {/* Tab 1: 6 Traditional Indian Seasons */}
-        {activeTab === "seasons" && (
-          <div className="festive-tab-pane">
-            <p className="festive-pane-desc">
-              Experience the 6 classical Indian Ritus as documented in Vedic and classical tradition, with tailored colors, social welfare focus, and delicate ambient particles.
-            </p>
-
-            <div className="festive-seasons-grid">
-              {INDIAN_SEASONAL_THEMES.map((season) => {
-                const isSelected = activeTheme.type === "seasonal" && activeTheme.theme?.id === season.id;
-                return (
-                  <div
-                    key={season.id}
-                    className={`festive-theme-card ${isSelected ? "is-selected" : ""}`}
-                    style={{ "--card-accent": season.colors.primary }}
-                  >
-                    <div className="festive-card-header">
-                      <div className="festive-card-color-swatch" style={{ background: season.colors.headerRibbon }} />
-                      <div className="festive-card-title-group">
-                        <h4 className="festive-card-title">{season.name}</h4>
-                        <span className="festive-card-sanskrit">{season.sanskritName}</span>
-                      </div>
-                      {isSelected && (
-                        <span className="festive-card-badge">
-                          <Check size={13} /> Active
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="festive-card-tagline">{season.tagline}</p>
-                    <div className="festive-card-meta">
-                      <span className="festive-card-range">{season.approxRange}</span>
-                      <span className="festive-card-effect-tag">Effect: {season.effect}</span>
-                    </div>
-
-                    <p className="festive-card-social">
-                      <strong>AGNI Focus:</strong> {season.socialFocus}
-                    </p>
-
-                    <button
-                      type="button"
-                      className="festive-card-apply-btn"
-                      onClick={() => setSeason(season.id)}
-                    >
-                      {isSelected ? "Currently Active" : `Apply ${season.name}`}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: 35+ Indian Festival Themes */}
-        {activeTab === "festivals" && (
-          <div className="festive-tab-pane">
-            <div className="festive-festivals-controls">
-              {/* Category Pills */}
-              <div className="festive-category-pills">
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    className={`festive-cat-pill ${selectedCategory === cat ? "is-active" : ""}`}
-                    onClick={() => setSelectedCategory(cat)}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-
-              {/* Search Box */}
-              <div className="festive-search-wrap">
-                <Search size={16} className="festive-search-icon" />
-                <input
-                  type="text"
-                  placeholder="Search festival (e.g. Diwali, Eid, Christmas, Pongal, Baisakhi)..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="festive-search-input"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="festive-search-clear"
-                    aria-label="Clear search"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="festive-festivals-grid">
-              {filteredFestivals.length === 0 ? (
-                <div className="festive-empty-state">
-                  <Info size={28} />
-                  <p>No festivals found matching "{searchQuery}". Try searching for another festival.</p>
-                </div>
-              ) : (
-                filteredFestivals.map((fest) => {
-                  const isSelected = activeTheme.type === "festival" && activeTheme.theme?.id === fest.id;
-                  return (
-                    <div
-                      key={fest.id}
-                      className={`festive-theme-card ${isSelected ? "is-selected" : ""}`}
-                      style={{ "--card-accent": fest.colors.primary }}
-                    >
-                      <div className="festive-card-header">
-                        <div className="festive-card-color-swatch" style={{ background: fest.colors.headerRibbon }} />
-                        <div className="festive-card-title-group">
-                          <h4 className="festive-card-title">{fest.name}</h4>
-                          <span className="festive-card-category">{fest.category}</span>
-                        </div>
-                        {isSelected && (
-                          <span className="festive-card-badge">
-                            <Check size={13} /> Active
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="festive-card-greeting-badge">
-                        <span>"{fest.greeting}"</span>
-                      </div>
-
-                      <p className="festive-card-social">
-                        {fest.socialMessage}
-                      </p>
-
-                      <div className="festive-card-meta">
-                        <span className="festive-card-motif">Motif: {fest.culturalMotif || "Celebration"}</span>
-                        <span className="festive-card-effect-tag">Effect: {fest.effect || "glow"}</span>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="festive-card-apply-btn"
-                        onClick={() => setFestival(fest.id)}
-                      >
-                        {isSelected ? "Currently Active" : `Apply ${fest.name} Theme`}
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Footer */}
-        <div className="festive-modal-footer">
-          <p className="festive-footer-note">
-            Themes are applied as non-destructive overlays and can be reverted at any time without resetting forms or user data.
-          </p>
-          <button
-            type="button"
-            className="festive-modal-done-btn"
-            onClick={closeSelector}
-          >
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+  return null;
 }
-

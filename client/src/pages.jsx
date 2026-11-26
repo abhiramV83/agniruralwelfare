@@ -95,6 +95,7 @@ export function Home() {
   // Continuous moving motion photos prominently featuring Netaji Subhash Chandra Bose and Swami Vivekananda
   const heroMovingPhotos = [
     { src: "/assets/original/subhash_chandra_bose.jpg", title: "Netaji Subhash Chandra Bose" },
+    { src: "/assets/original/cadet_cultural_delegation.jpg", title: "Cadet Cultural Delegation & Defense Dignitaries" },
     { src: "/assets/original/image3.jpg", title: "Social Service Outreach Announcement" },
     { src: "/assets/original/image17.jpg", title: "Naval Officers Observation" },
     { src: "/assets/original/image19.jpg", title: "Cadet Drum Squad at Vidyasagar Setu" },

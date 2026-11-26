@@ -1362,6 +1362,282 @@
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* ==========================================================================
+   INDIVIDUAL INDIAN SEASON ATMOSPHERES (6 Ritus & Comprehensive Seasonal UI)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. WINTER UI (Shishira Ritu / Indian Winter)
+   -------------------------------------------------------------------------- */
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) {
+  --seasonal-accent: #38bdf8;
+  --seasonal-glow: rgba(56, 189, 248, 0.35);
+  --seasonal-frost-border: rgba(147, 197, 253, 0.35);
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .ambient {
+  background: radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(147, 197, 253, 0.08) 45%, transparent 75%) !important;
+  opacity: 0.95;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .site-header {
+  backdrop-filter: blur(16px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .site-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px !important;
+  background: linear-gradient(90deg, #38bdf8 0%, #60a5fa 25%, #93c5fd 50%, #e0f2fe 75%, #38bdf8 100%) !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.6) !important;
+  opacity: 1 !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .top-greeting-banner {
+  border-bottom: 1px solid rgba(147, 197, 253, 0.35) !important;
+  background: color-mix(in srgb, var(--surface) 90%, #0284c7 10%) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .greeting-badge {
+  border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) :is(.hero-wrap, .page-hero, .hero) {
+  background-image: radial-gradient(circle at 80% 20%, rgba(56, 189, 248, 0.18), transparent 50%),
+                    linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(147, 197, 253, 0.06) 50%, transparent 100%) !important;
+  border-color: rgba(147, 197, 253, 0.35) !important;
+  box-shadow: 0 8px 32px rgba(56, 189, 248, 0.14) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) :is(.card, .feature-card, .stat-card, .impact-card, .contact-card, .gallery-card, .poster, .record, .glass) {
+  border: 1px solid rgba(147, 197, 253, 0.32) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) :is(.card, .feature-card, .stat-card, .impact-card, .contact-card, .gallery-card, .poster, .record, .glass):hover {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 12px 34px rgba(56, 189, 248, 0.24), 0 0 16px rgba(147, 197, 253, 0.28) !important;
+  transform: translateY(-3px) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .section-badge {
+  background: rgba(56, 189, 248, 0.14) !important;
+  border: 1px solid rgba(56, 189, 248, 0.45) !important;
+  color: var(--text) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.2) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .seasonal-theme-pill {
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .seasonal-pill-icon {
+  color: #38bdf8 !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .button:hover,
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .btn-primary:hover {
+  box-shadow: 0 4px 20px rgba(56, 189, 248, 0.4) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) .site-footer {
+  border-top: 2px solid rgba(147, 197, 253, 0.35) !important;
+  box-shadow: 0 -8px 24px rgba(56, 189, 248, 0.1) !important;
+}
+
+:is([data-seasonal-theme="shishira"], [data-season="shishira"], [data-seasonal-theme="winter"], [data-is-winter="true"]) :is(.confirmation-landscape-block, .admin-modal-box) {
+  border: 2px solid rgba(56, 189, 248, 0.45) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35), 0 0 25px rgba(56, 189, 248, 0.2) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. SPRING UI (Vasanta Ritu)
+   -------------------------------------------------------------------------- */
+:is([data-seasonal-theme="vasanta"], [data-season="vasant"], [data-season="vasanta"], [data-seasonal-theme="spring"]) {
+  --seasonal-accent: #10b981;
+  --seasonal-glow: rgba(16, 185, 129, 0.32);
+}
+
+:is([data-seasonal-theme="vasanta"], [data-season="vasant"], [data-season="vasanta"], [data-seasonal-theme="spring"]) .ambient {
+  background: radial-gradient(ellipse at 50% 0%, rgba(16, 185, 129, 0.14) 0%, rgba(244, 114, 182, 0.08) 50%, transparent 75%) !important;
+  opacity: 0.95;
+}
+
+:is([data-seasonal-theme="vasanta"], [data-season="vasant"], [data-season="vasanta"], [data-seasonal-theme="spring"]) .site-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px !important;
+  background: linear-gradient(90deg, #10b981 0%, #f472b6 25%, #34d399 50%, #fbcfe8 75%, #10b981 100%) !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
+  opacity: 1 !important;
+}
+
+:is([data-seasonal-theme="vasanta"], [data-season="vasant"], [data-season="vasanta"], [data-seasonal-theme="spring"]) :is(.card, .feature-card, .stat-card, .impact-card, .contact-card, .gallery-card, .poster, .record, .glass):hover {
+  border-color: #10b981 !important;
+  box-shadow: 0 12px 34px rgba(16, 185, 129, 0.22), 0 0 16px rgba(244, 114, 182, 0.22) !important;
+  transform: translateY(-3px) !important;
+}
+
+:is([data-seasonal-theme="vasanta"], [data-season="vasant"], [data-season="vasanta"], [data-seasonal-theme="spring"]) :is(.confirmation-landscape-block, .admin-modal-box) {
+  border: 2px solid rgba(16, 185, 129, 0.45) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35), 0 0 25px rgba(16, 185, 129, 0.2) !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. SUMMER UI (Grishma Ritu)
+   -------------------------------------------------------------------------- */
+:is([data-seasonal-theme="grishma"], [data-season="grishma"], [data-seasonal-theme="summer"]) {
+  --seasonal-accent: #f59e0b;
+  --seasonal-glow: rgba(245, 158, 11, 0.32);
+}
+
+:is([data-seasonal-theme="grishma"], [data-season="grishma"], [data-seasonal-theme="summer"]) .ambient {
+  background: radial-gradient(ellipse at 50% 0%, rgba(245, 158, 11, 0.15) 0%, rgba(251, 191, 36, 0.08) 50%, transparent 75%) !important;
+  opacity: 0.95;
+}
+
+:is([data-seasonal-theme="grishma"], [data-season="grishma"], [data-seasonal-theme="summer"]) .site-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px !important;
+  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 25%, #0284c7 50%, #f97316 75%, #f59e0b 100%) !important;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.6) !important;
+  opacity: 1 !important;
+}
+
+:is([data-seasonal-theme="grishma"], [data-season="grishma"], [data-seasonal-theme="summer"]) :is(.card, .feature-card, .stat-card, .impact-card, .contact-card, .gallery-card, .poster, .record, .glass):hover {
+  border-color: #f59e0b !important;
+  box-shadow: 0 12px 34px rgba(245, 158, 11, 0.24), 0 0 16px rgba(251, 191, 36, 0.24) !important;
+  transform: translateY(-3px) !important;
+}
+
+:is([data-seasonal-theme="grishma"], [data-season="grishma"], [data-seasonal-theme="summer"]) :is(.confirmation-landscape-block, .admin-modal-box) {
+  border: 2px solid rgba(245, 158, 11, 0.45) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35), 0 0 25px rgba(245, 158, 11, 0.2) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. MONSOON UI (Varsha Ritu)
+   -------------------------------------------------------------------------- */
+:is([data-seasonal-theme="varsha"], [data-season="varsha"], [data-seasonal-theme="monsoon"]) {
+  --seasonal-accent: #0284c7;
+  --seasonal-glow: rgba(2, 132, 199, 0.32);
+}
+
+:is([data-seasonal-theme="varsha"], [data-season="varsha"], [data-seasonal-theme="monsoon"]) .ambient {
+  background: radial-gradient(ellipse at 50% 0%, rgba(2, 132, 199, 0.16) 0%, rgba(6, 182, 212, 0.08) 50%, transparent 75%) !important;
+  opacity: 0.95;
+}
+
+:is([data-seasonal-theme="varsha"], [data-season="varsha"], [data-seasonal-theme="monsoon"]) .site-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px !important;
+  background: linear-gradient(90deg, #0284c7 0%, #06b6d4 25%, #10b981 50%, #38bdf8 75%, #0284c7 100%) !important;
+  box-shadow: 0 0 14px rgba(2, 132, 199, 0.6) !important;
+  opacity: 1 !important;
+}
+
+:is([data-seasonal-theme="varsha"], [data-season="varsha"], [data-seasonal-theme="monsoon"]) :is(.card, .feature-card, .stat-card, .impact-card, .contact-card, .gallery-card, .poster, .record, .glass):hover {
+  border-color: #0284c7 !important;
+  box-shadow: 0 12px 34px rgba(2, 132, 199, 0.24), 0 0 16px rgba(6, 182, 212, 0.24) !important;
+  transform: translateY(-3px) !important;
+}
+
+:is([data-seasonal-theme="varsha"], [data-season="varsha"], [data-seasonal-theme="monsoon"]) :is(.confirmation-landscape-block, .admin-modal-box) {
+  border: 2px solid rgba(2, 132, 199, 0.45) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35), 0 0 25px rgba(2, 132, 199, 0.2) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. AUTUMN UI (Sharad Ritu)
+   -------------------------------------------------------------------------- */
+:is([data-seasonal-theme="sharad"], [data-season="sharad"], [data-seasonal-theme="autumn"]) {
+  --seasonal-accent: #ea580c;
+  --seasonal-glow: rgba(234, 88, 12, 0.32);
+}
+
+:is([data-seasonal-theme="sharad"], [data-season="sharad"], [data-seasonal-theme="autumn"]) .ambient {
+  background: radial-gradient(ellipse at 50% 0%, rgba(234, 88, 12, 0.16) 0%, rgba(245, 158, 11, 0.08) 50%, transparent 75%) !important;
+  opacity: 0.95;
+}
+
+:is([data-seasonal-theme="sharad"], [data-season="sharad"], [data-seasonal-theme="autumn"]) .site-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px !important;
+  background: linear-gradient(90deg, #ea580c 0%, #f59e0b 25%, #d97706 50%, #f97316 75%, #ea580c 100%) !important;
+  box-shadow: 0 0 14px rgba(234, 88, 12, 0.6) !important;
+  opacity: 1 !important;
+}
+
+:is([data-seasonal-theme="sharad"], [data-season="sharad"], [data-seasonal-theme="autumn"]) :is(.card, .feature-card, .stat-card, .impact-card, .contact-card, .gallery-card, .poster, .record, .glass):hover {
+  border-color: #ea580c !important;
+  box-shadow: 0 12px 34px rgba(234, 88, 12, 0.24), 0 0 16px rgba(245, 158, 11, 0.24) !important;
+  transform: translateY(-3px) !important;
+}
+
+:is([data-seasonal-theme="sharad"], [data-season="sharad"], [data-seasonal-theme="autumn"]) :is(.confirmation-landscape-block, .admin-modal-box) {
+  border: 2px solid rgba(234, 88, 12, 0.45) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35), 0 0 25px rgba(234, 88, 12, 0.2) !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. PRE-WINTER UI (Hemanta Ritu)
+   -------------------------------------------------------------------------- */
+:is([data-seasonal-theme="hemanta"], [data-season="hemanta"], [data-seasonal-theme="pre-winter"]) {
+  --seasonal-accent: #b45309;
+  --seasonal-glow: rgba(180, 83, 9, 0.32);
+}
+
+:is([data-seasonal-theme="hemanta"], [data-season="hemanta"], [data-seasonal-theme="pre-winter"]) .ambient {
+  background: radial-gradient(ellipse at 50% 0%, rgba(180, 83, 9, 0.16) 0%, rgba(217, 119, 6, 0.08) 50%, transparent 75%) !important;
+  opacity: 0.95;
+}
+
+:is([data-seasonal-theme="hemanta"], [data-season="hemanta"], [data-seasonal-theme="pre-winter"]) .site-header::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px !important;
+  background: linear-gradient(90deg, #b45309 0%, #d97706 25%, #0d9488 50%, #ea580c 75%, #b45309 100%) !important;
+  box-shadow: 0 0 14px rgba(180, 83, 9, 0.6) !important;
+  opacity: 1 !important;
+}
+
+:is([data-seasonal-theme="hemanta"], [data-season="hemanta"], [data-seasonal-theme="pre-winter"]) :is(.card, .feature-card, .stat-card, .impact-card, .contact-card, .gallery-card, .poster, .record, .glass):hover {
+  border-color: #b45309 !important;
+  box-shadow: 0 12px 34px rgba(180, 83, 9, 0.24), 0 0 16px rgba(217, 119, 6, 0.24) !important;
+  transform: translateY(-3px) !important;
+}
+
+:is([data-seasonal-theme="hemanta"], [data-season="hemanta"], [data-seasonal-theme="pre-winter"]) :is(.confirmation-landscape-block, .admin-modal-box) {
+  border: 2px solid rgba(180, 83, 9, 0.45) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35), 0 0 25px rgba(180, 83, 9, 0.2) !important;
+}
+
 /* Smart Recommendation Floating Bar */
 .festive-rec-banner {
   position: fixed;

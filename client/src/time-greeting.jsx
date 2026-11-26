@@ -68,7 +68,7 @@ export function TopGreetingBanner() {
             <span className="greeting-salutation">{salutation}!</span>
           </span>
           <span className="greeting-message">
-            Welcome to Agni Rural Welfare Society — {shortMessage}
+            Welcome to AGNI Rural Welfare Society (Govt. Regd. No. S/1L/55059) — {shortMessage}
           </span>
         </div>
         <div className="top-greeting-right">

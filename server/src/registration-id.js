@@ -3,18 +3,32 @@ import { User, Cadet, Internship, RegistrationApplication } from "./models.js";
 const categoryPrefixMap = {
   Member: "MEM",
   Members: "MEM",
+  MEMBER: "MEM",
   "Register Member": "MEM",
   Cadet: "CAD",
   Cadets: "CAD",
+  CADET: "CAD",
   "Register Cadets": "CAD",
   Volunteer: "VOL",
   Volunteers: "VOL",
+  VOLUNTEER: "VOL",
   "Register Volunteers": "VOL",
+  Alumni: "ALU",
+  ALUMNI: "ALU",
+  "Alumni Member": "ALU",
+  "Register Alumni": "ALU",
+  Intern: "INT",
+  Internship: "INT",
+  INTERN: "INT",
+  "Intern Member": "INT",
+  "Register Intern": "INT",
   "Intern & Alumni": "INT",
   "Intern & Alumni Member": "INT",
   "Intern & Alumni Members": "INT",
   "Register Intern & Alumni Members": "INT",
-  Internship: "INT",
+  "Alumni & Intern": "INT",
+  "ALUMNI & INTERN": "INT",
+  "Alumni & Intern Member": "INT",
 };
 
 export function getCategoryPrefix(category) {
@@ -24,8 +38,18 @@ export function getCategoryPrefix(category) {
   }
   if (/cadet/i.test(category)) return "CAD";
   if (/volunteer/i.test(category)) return "VOL";
-  if (/intern|alumni/i.test(category)) return "INT";
+  if (/alumni\s*&\s*intern|intern\s*&\s*alumni/i.test(category)) return "INT";
+  if (/alumni/i.test(category)) return "ALU";
+  if (/intern/i.test(category)) return "INT";
   return "MEM";
+}
+
+export function getControlledCategory(category) {
+  if (!category) return "MEMBER";
+  if (/cadet/i.test(category)) return "CADET";
+  if (/volunteer/i.test(category)) return "VOLUNTEER";
+  if (/alumni|intern/i.test(category)) return "ALUMNI & INTERN";
+  return "MEMBER";
 }
 
 /**

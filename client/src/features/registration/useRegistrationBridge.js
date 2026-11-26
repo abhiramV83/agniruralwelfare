@@ -18,6 +18,22 @@ function fieldLabel(doc, name) {
   const text = field.labels?.[0]?.textContent || group?.querySelector("label, h4, legend")?.textContent || field.getAttribute("aria-label") || field.name;
   return text.replace(/\s+/g, " ").replace(/^(?:\d+[.)]\s*)+/, "").replace(/\s*\*\s*$/, "").trim();
 }
+const formatIST = (input, includeSeconds = true) => {
+  if (!input) return "—";
+  const date = new Date(input);
+  if (Number.isNaN(date.valueOf())) return String(input);
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: includeSeconds ? "2-digit" : undefined,
+    hour12: true,
+  }).format(date);
+};
+
 export function useRegistrationBridge(frame) {
   const [busy, setBusy] = useState(false);
   const [height, setHeight] = useState(900);
@@ -80,25 +96,34 @@ export function useRegistrationBridge(frame) {
           if (photo) accountBody.append("photo", photo);
           const data = await registrationApi.createAccount(accountBody);
           setSession(data);
-          const categoryLabel = body.registrationType.replace(/^Register\s+/, "");
-          const registrationMessage = `Your ${categoryLabel} Registration form is submitted successfully!\n\nThank You for Your Support!\nYour kindness and generosity help us create a better tomorrow.`;
+          const rawCat = body.registrationType || "Member";
+          const exactCategory = /cadet/i.test(rawCat) ? "CADET" : /volunteer/i.test(rawCat) ? "VOLUNTEER" : /alumni|intern/i.test(rawCat) ? "ALUMNI & INTERN" : "MEMBER";
+          const submittedIST = formatIST(data.submittedAt || data.createdAt || new Date(), true);
+          const registrationMessage = `Your ${exactCategory} Registration form is submitted successfully!\n\nThank You for Your Support!\nYour kindness and generosity help us create a better tomorrow.`;
           toast(registrationMessage, "success", 7000);
           showSuccessPopup({
-            heading: `Your ${categoryLabel} Registration Form is Submitted Successfully!`,
-            message: "Your registration application has been received and recorded in our official database.",
-            category: categoryLabel.toLowerCase(),
+            heading: "Registration Submitted Successfully!",
+            message: "Thank you for registering with AGNI Rural Welfare Society.",
+            category: exactCategory.toLowerCase(),
             referenceId: data.memberId || data.registrationId || data.registrationNumber || null,
             applicantName: body.fullName,
+            noteTitle: "Administrative Verification",
+            noteDesc: "Your application will be verified by the AGNI Rural Welfare Society administration team.",
             details: [
-              { label: "Email Address", value: body.email },
-              { label: "Category", value: categoryLabel },
-              { label: "Date of Birth", value: body.dob || "—" },
+              { label: "Registration Type", value: exactCategory },
+              { label: "Submission Date & Time (IST)", value: submittedIST },
+              { label: "Applicant Name", value: body.fullName },
+              { label: "Application ID / Ref", value: data.memberId || data.registrationId || data.registrationNumber || "Pending Verification" },
+              { label: "Registered Email", value: body.email },
+              { label: "Application Status", value: "Pending Verification" },
             ],
           });
           frame.current.contentWindow.postMessage({
             type: "registration-result",
             ok: true,
-            category: categoryLabel,
+            category: exactCategory,
+            registrationId: data.memberId || data.registrationId,
+            submittedIST,
             message: registrationMessage,
           }, "*");
         } else {
@@ -109,28 +134,35 @@ export function useRegistrationBridge(frame) {
           fd.append("data", JSON.stringify(values));
           files.forEach(({file}) => fd.append("attachments", file));
           const result = await registrationApi.submitApplication(fd);
-          const formName = type === "Cadet" ? "Cadet Enrollment" : type === "Volunteer" ? "Volunteer Registration" : type.includes("Intern") ? "Internship & Alumni Application" : "Member Registration";
-          const successMsg = `Your ${formName} form is submitted successfully!\n\nThank You for Your Support!\nYour kindness and generosity help us create a better tomorrow.`;
+          const exactCategory = /cadet/i.test(type) ? "CADET" : /volunteer/i.test(type) ? "VOLUNTEER" : /alumni|intern/i.test(type) ? "ALUMNI & INTERN" : "MEMBER";
+          const submittedIST = formatIST(result.submittedAt || result.createdAt || new Date(), true);
+          const successMsg = `Your ${exactCategory} form is submitted successfully!\n\nThank You for Your Support!\nYour kindness and generosity help us create a better tomorrow.`;
           toast(successMsg, "success", 7000);
           showSuccessPopup({
-            heading: `Your ${formName} Form is Submitted Successfully!`,
-            message: "Your application has been received and is pending administrative verification.",
-            category: type.toLowerCase(),
+            heading: "Registration Submitted Successfully!",
+            message: "Thank you for registering with AGNI Rural Welfare Society.",
+            category: exactCategory.toLowerCase(),
             referenceId: result.registrationId || result.reference || null,
             applicantName: values.fullName || values.name || null,
+            noteTitle: "Administrative Verification",
+            noteDesc: "Your application will be verified by the AGNI Rural Welfare Society administration team.",
             details: [
-              { label: "Registration Type", value: formName },
-              { label: "Submission Reference", value: result.registrationId || "Recorded" },
-              { label: "Email", value: values.email || values.memberEmail || "—" },
+              { label: "Registration Type", value: exactCategory },
+              { label: "Submission Date & Time (IST)", value: submittedIST },
+              { label: "Applicant Name", value: values.fullName || values.name || "Applicant" },
+              { label: "Application ID / Ref", value: result.registrationId || result.reference || "Recorded" },
+              { label: "Registered Email", value: values.email || values.memberEmail || "—" },
+              { label: "Application Status", value: "Pending Verification" },
             ],
           });
           frame.current.contentWindow.postMessage({
             type: "registration-result",
             ok: true,
             formId: message.formId,
-            category: type,
-            formName,
+            category: exactCategory,
+            formName: exactCategory,
             registrationId: result.registrationId,
+            submittedIST,
             message: successMsg,
           }, "*");
         }

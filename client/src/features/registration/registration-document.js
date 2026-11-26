@@ -475,9 +475,11 @@ export function createRegistrationDocument() {
         const name=e.currentTarget.querySelector('[name="memberName"]')?.value || e.currentTarget.querySelector('[name="fullName"]')?.value || e.currentTarget.querySelector('[name="name"]')?.value || 'Applicant';
         const phone=e.currentTarget.querySelector('[name="mobile"]')?.value || e.currentTarget.querySelector('[name="phone"]')?.value || '';
         const refNo='ARWS-MEM-'+Math.floor(100000+Math.random()*900000);
+        const nowIST=new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).format(new Date());
         if($('#memberSummaryName'))$('#memberSummaryName').textContent=name;
         if($('#memberSummaryPhone'))$('#memberSummaryPhone').textContent=phone;
         if($('#memberSummaryRef'))$('#memberSummaryRef').textContent=refNo;
+        if($('#memberSummaryTime'))$('#memberSummaryTime').textContent=nowIST;
         $('#memberForm').style.display='none';
         $('#memberPaymentScreen').style.display='block';
         $('#memberPaymentScreen').scrollIntoView({behavior:'smooth',block:'start'});
@@ -542,7 +544,7 @@ export function createRegistrationDocument() {
           if(id!=='memberForm'){const cls=kind==='cadet'?'cadet-field':'program-field';const full=kind==='cadet'?' cadet-full':' full';const label=id==='cadetEnrollmentForm'?'Blood Group *':'Blood Group';section.insertAdjacentHTML('beforeend','<div class="agni-extra-account-grid"><div class="'+cls+full+'"><label>'+label+'</label><select name="bloodGroup" '+(id==='cadetEnrollmentForm'?'required':'')+'><option value="">Select Blood Group</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div></div>');}
           section.insertAdjacentHTML('beforeend','<div class="agni-account-after-approval">'+how+'</div><div class="agni-account-after-approval">'+lock+'</div><div style="display:none"><div class="'+(kind==='cadet'?'cadet-field':kind==='member'?'member-field':'program-field')+'"><label>Username *</label></div><div class="'+(kind==='cadet'?'cadet-field':kind==='member'?'member-field':'program-field')+'"><label>Password *</label></div><div class="'+(kind==='cadet'?'cadet-field':kind==='member'?'member-field':'program-field')+'"><label>Confirm Password *</label></div></div>');const sections=form.querySelectorAll('.member-section,.cadet-section,.program-section');if(sections[after])sections[after].insertAdjacentElement('afterend',section);
         });
-        ['volunteerForm','internForm'].forEach(id=>{const form=$('#'+id),first=form?.querySelector('.program-section');if(!first||first.querySelector('[data-agni-profile-photo="1"]'))return;const card=document.createElement('div');card.className='agni-photo-required';card.dataset.agniProfilePhoto='1';card.innerHTML='<label>Recent Applicant Photograph *</label><input type="file" name="profilePhoto" accept="image/*" required><small>Upload the photograph that will be printed on the official ID card after administrator approval.</small>';first.append(card);});
+        ['volunteerForm','internForm'].forEach(id=>{const form=$('#'+id),first=form?.querySelector('.program-section');if(!first||first.querySelector('[data-agni-profile-photo="1"]'))return;const card=document.createElement('div');card.className='agni-photo-required';card.dataset.agniProfilePhoto='1';card.innerHTML='<label>Recent Applicant Photograph *</label><input type="file" name="profilePhoto" accept="*/*" required><small>Upload the photograph that will be printed on the official ID card after administrator approval.</small>';first.append(card);});
         $$('#cadetEnrollmentForm .cadet-field, #memberForm .member-field, #volunteerForm .program-field, #internForm .program-field').forEach((field)=>{const label=Array.from(field.children).find(x=>x.tagName==='LABEL');if(!label||label.querySelector('input[type="radio"],input[type="checkbox"]'))return;const clean=(label.dataset.agniCleanText||label.textContent.replace(/^(?:[0-9]+[.][ ]*)+/, '')).trim();label.dataset.agniCleanText=clean;});
         ['memberForm','cadetEnrollmentForm','volunteerForm','internForm'].forEach(id=>{const form=$('#'+id);if(!form)return;let n=1;form.querySelectorAll('.member-field,.cadet-field,.program-field').forEach(field=>{const label=Array.from(field.children).find(x=>x.tagName==='LABEL');if(!label||label.querySelector('input[type="radio"],input[type="checkbox"]'))return;const clean=(label.dataset.agniCleanText||label.textContent.replace(/^(?:[0-9]+[.][ ]*)+/, '')).trim();label.dataset.agniCleanText=clean;label.textContent=(n++)+'. '+clean;});});
       }
@@ -551,11 +553,16 @@ export function createRegistrationDocument() {
         if (!target || !target.matches('input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), select, textarea')) return;
         const root = document.documentElement;
         const isDark = root.dataset.themeMode === 'dark' || root.classList.contains('theme-dark');
-        const txt = isDark ? (root.style.getPropertyValue('--text') || '#f8fafc') : (root.style.getPropertyValue('--text') || '#0f172a');
-        const bg = isDark ? (root.style.getPropertyValue('--input-bg') || '#112821') : (root.style.getPropertyValue('--input-bg') || '#ffffff');
+        const computed = window.getComputedStyle(root);
+        const txt = computed.getPropertyValue('--text')?.trim() || (isDark ? '#f8fafc' : '#0f172a');
+        const bg = computed.getPropertyValue('--input-bg')?.trim() || (isDark ? '#112821' : '#ffffff');
+        const brd = computed.getPropertyValue('--input-border')?.trim() || (isDark ? 'rgba(52, 211, 153, 0.45)' : '#cbd5e1');
         target.style.color = txt;
         target.style.webkitTextFillColor = txt;
+        target.style.caretColor = txt;
         target.style.backgroundColor = bg;
+        target.style.borderColor = brd;
+        target.style.fontWeight = '500';
       }
       document.addEventListener('input',e=>{
         if(e.target.id === 'regPassword') updatePasswordUI();
@@ -629,7 +636,9 @@ export function createRegistrationDocument() {
       window.addEventListener('message',e=>{
         const m=e.data||{};
         if(m.type!=='registration-result'||!m.ok)return;
+        const istTime = m.submittedIST || new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).format(new Date());
         if(m.formId==='memberForm'||m.formId==='memberRegistrationForm'){
+          if($('#memberSummaryTime')) $('#memberSummaryTime').textContent = istTime;
           const n=$('#memberPaymentSuccess');
           if(n)n.style.display='block';
           sendHeight();
@@ -637,6 +646,7 @@ export function createRegistrationDocument() {
           const screen=$('#cadetConfirmScreen');
           if(screen){
             if(m.registrationId && $('#cadetSummaryRef')) $('#cadetSummaryRef').textContent = m.registrationId;
+            if($('#cadetSummaryTime')) $('#cadetSummaryTime').textContent = istTime;
             $('#cadetEnrollmentForm').style.display='none';
             screen.style.display='block';
             screen.scrollIntoView({behavior:'smooth',block:'start'});
@@ -650,6 +660,7 @@ export function createRegistrationDocument() {
           const screen=$('#volunteerConfirmScreen');
           if(screen){
             if(m.registrationId && $('#volunteerSummaryRef')) $('#volunteerSummaryRef').textContent = m.registrationId;
+            if($('#volunteerSummaryTime')) $('#volunteerSummaryTime').textContent = istTime;
             $('#volunteerForm').style.display='none';
             screen.style.display='block';
             screen.scrollIntoView({behavior:'smooth',block:'start'});
@@ -663,6 +674,7 @@ export function createRegistrationDocument() {
           const screen=$('#internConfirmScreen');
           if(screen){
             if(m.registrationId && $('#internSummaryRef')) $('#internSummaryRef').textContent = m.registrationId;
+            if($('#internSummaryTime')) $('#internSummaryTime').textContent = istTime;
             $('#internForm').style.display='none';
             screen.style.display='block';
             screen.scrollIntoView({behavior:'smooth',block:'start'});

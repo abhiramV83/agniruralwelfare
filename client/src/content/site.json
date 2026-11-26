@@ -74,6 +74,7 @@
     "apply": "Apply Now",
     "images": [
       "/assets/original/subhash_chandra_bose.jpg",
+      "/assets/original/cadet_cultural_delegation.jpg",
       "/assets/original/image3.jpg",
       "/assets/original/image17.jpg",
       "/assets/original/image19.jpg",
@@ -432,6 +433,13 @@
       }
     ],
     "galleryImages": [
+      {
+        "src": "/assets/original/cadet_cultural_delegation.jpg",
+        "filename": "cadet_cultural_delegation.jpg",
+        "title": "Cadet Cultural Delegation & Defense Dignitaries",
+        "category": "Ceremonial Events",
+        "description": "Youth cadets and traditional cultural performers assembled with senior defense officers and distinguished society dignitaries during an official welfare and ceremonial program."
+      },
       {
         "src": "/assets/original/subhash_chandra_bose.jpg",
         "filename": "subhash_chandra_bose.jpg",
@@ -1008,7 +1016,7 @@
         "name": "photo",
         "label": "USER PHOTO",
         "type": "file",
-        "accept": "image/png,image/jpeg",
+        "accept": "*/*",
         "visibleRequired": false,
         "required": true
       },
@@ -1143,7 +1151,7 @@
         "name": "cv",
         "label": "UPLOAD CV/RESUME WITH PHOTO",
         "type": "file",
-        "accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png",
+        "accept": "*/*",
         "wide": true,
         "required": true
       },
@@ -1296,7 +1304,7 @@
         "type": "file",
         "required": true,
         "page": 2,
-        "accept": "image/png,image/jpeg",
+        "accept": "*/*",
         "group": "identity"
       },
       {
@@ -1557,7 +1565,7 @@
         "type": "file",
         "required": false,
         "page": 2,
-        "accept": ".pdf,.jpg,.jpeg,.png"
+        "accept": "*/*"
       },
       {
         "name": "guardianSignature",
@@ -1565,7 +1573,7 @@
         "type": "file",
         "required": false,
         "page": 2,
-        "accept": "image/png,image/jpeg"
+        "accept": "*/*"
       },
       {
         "name": "cadetSignature",
@@ -1573,7 +1581,7 @@
         "type": "file",
         "required": false,
         "page": 2,
-        "accept": "image/png,image/jpeg"
+        "accept": "*/*"
       },
       {
         "name": "guardianDeclaration",
@@ -2052,7 +2060,7 @@
             "tag": "input",
             "type": "file",
             "id": "registerPhoto",
-            "accept": "image/*",
+            "accept": "*/*",
             "label": "User Photo",
             "options": []
           },
@@ -2292,7 +2300,7 @@
             "tag": "input",
             "type": "file",
             "id": "cadetPhoto",
-            "accept": "image/*",
+            "accept": "*/*",
             "label": "Passport Size Photo *",
             "options": []
           },
@@ -2558,7 +2566,7 @@
             "tag": "input",
             "type": "file",
             "id": "cadetPhoto",
-            "accept": "image/*",
+            "accept": "*/*",
             "label": "Passport Size Photo *",
             "options": []
           },
@@ -3714,7 +3722,7 @@
             "type": "file",
             "id": "nccCV",
             "name": "cv",
-            "accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png",
+            "accept": "*/*",
             "required": null,
             "label": "Upload CV/Resume with Photo *",
             "options": []
@@ -3875,7 +3883,7 @@
             "type": "file",
             "id": "nccCV",
             "name": "cv",
-            "accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png",
+            "accept": "*/*",
             "required": null,
             "label": "Upload CV/Resume with Photo *",
             "options": []

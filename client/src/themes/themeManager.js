@@ -82,9 +82,9 @@ export function resolveActiveTheme(requestedMode = null, requestedId = null) {
     };
   }
 
-  // Priority 2: Manual seasonal selection
-  if (pref.mode === "manual-seasonal" && pref.id) {
-    const season = getSeasonalThemeById(pref.id);
+  // Priority 2: Explicit manual override (e.g. testing or explicit admin action)
+  if (requestedMode === "manual-seasonal" && requestedId) {
+    const season = getSeasonalThemeById(requestedId);
     if (season) {
       return {
         mode: "manual-seasonal",
@@ -95,9 +95,8 @@ export function resolveActiveTheme(requestedMode = null, requestedId = null) {
     }
   }
 
-  // Priority 3: Manual festival selection
-  if (pref.mode === "manual-festival" && pref.id) {
-    const festival = getFestivalThemeById(pref.id);
+  if (requestedMode === "manual-festival" && requestedId) {
+    const festival = getFestivalThemeById(requestedId);
     if (festival) {
       return {
         mode: "manual-festival",
@@ -108,8 +107,8 @@ export function resolveActiveTheme(requestedMode = null, requestedId = null) {
     }
   }
 
-  // Priority 4: Auto calendar intelligence (active festival or current season)
-  const auto = determineAutoTheme();
+  // Priority 3: Automatic calendar intelligence (adapts dynamically to real-world date and time)
+  const auto = determineAutoTheme(new Date());
   return {
     mode: "auto",
     type: auto.type,

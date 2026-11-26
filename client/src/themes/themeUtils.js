@@ -70,8 +70,15 @@ export function applyThemeLayerToDOM(type, theme, isDark = null) {
   if (type === "seasonal") {
     delete root.dataset.festivalTheme;
     root.dataset.seasonalTheme = theme.id;
+    root.dataset.season = theme.id;
+    if (theme.id === "shishira") {
+      root.dataset.isWinter = "true";
+    } else {
+      delete root.dataset.isWinter;
+    }
   } else if (type === "festival") {
     delete root.dataset.seasonalTheme;
+    delete root.dataset.isWinter;
     root.dataset.festivalTheme = theme.id;
   }
 
@@ -117,6 +124,8 @@ export function removeThemeLayerFromDOM() {
   const root = document.documentElement;
 
   delete root.dataset.seasonalTheme;
+  delete root.dataset.season;
+  delete root.dataset.isWinter;
   delete root.dataset.festivalTheme;
   delete root.dataset.festiveEffect;
 
@@ -146,8 +155,21 @@ export function removeThemeLayerFromDOM() {
 export function normalizeSeasonId(id) {
   if (!id) return "vasanta";
   const clean = String(id).toLowerCase().trim();
-  if (clean === "vasant") return "vasanta";
-  return clean;
+  const aliasMap = {
+    winter: "shishira",
+    shishir: "shishira",
+    spring: "vasanta",
+    vasant: "vasanta",
+    summer: "grishma",
+    monsoon: "varsha",
+    rainy: "varsha",
+    autumn: "sharad",
+    fall: "sharad",
+    "pre-winter": "hemanta",
+    prewinter: "hemanta",
+    hemant: "hemanta"
+  };
+  return aliasMap[clean] || clean;
 }
 
 /**
