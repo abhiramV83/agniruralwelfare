@@ -288,7 +288,7 @@ export default function App() {
             aria-label="Primary"
           >
             {primaryLinks.map((n) => {
-              const isSecondary = n.to === "/supporters" || n.to === "/feedback";
+              const isSecondary = n.to === "/jobs" || n.to === "/contact" || n.to === "/supporters" || n.to === "/feedback";
               return (
                 <NavLink
                   key={n.to}
@@ -306,9 +306,25 @@ export default function App() {
                 </NavLink>
               );
             })}
-            <details className={`nav-more ${[...moreLinks, { to: "/supporters" }, { to: "/feedback" }].some((n) => n.to === location.pathname) ? "active" : ""}`}>
+            <details className={`nav-more ${[...moreLinks, { to: "/jobs" }, { to: "/contact" }, { to: "/supporters" }, { to: "/feedback" }].some((n) => n.to === location.pathname) ? "active" : ""}`}>
               <summary aria-label="More pages">More <ChevronDown size={15} /></summary>
               <div className="more-menu">
+                <NavLink
+                  to="/jobs"
+                  className="more-link-compact"
+                  onClick={(event) => { setMenu(false); event.currentTarget.closest("details")?.removeAttribute("open"); }}
+                >
+                  {renderNavIcon("/jobs")}
+                  <span>Jobs</span>
+                </NavLink>
+                <NavLink
+                  to="/contact"
+                  className="more-link-compact"
+                  onClick={(event) => { setMenu(false); event.currentTarget.closest("details")?.removeAttribute("open"); }}
+                >
+                  {renderNavIcon("/contact")}
+                  <span>Contact</span>
+                </NavLink>
                 <NavLink
                   to="/supporters"
                   className="more-link-compact"
@@ -542,8 +558,10 @@ export default function App() {
                 aria-haspopup="true"
                 aria-label="Donation and EPFO options"
               >
-                <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
-                <span>Donate</span>
+                <span className="donate-icon-bubble">
+                  <Heart size={14} className="donate-heart-icon" aria-hidden="true" />
+                </span>
+                <span className="donate-btn-text">Donate</span>
                 <ChevronDown size={13} className={`dropdown-caret${donateDropdownOpen ? " rotate" : ""}`} aria-hidden="true" />
               </button>
               {donateDropdownOpen && (
@@ -593,8 +611,10 @@ export default function App() {
               </Link>
             )}
             <Link className="button donate-action-btn mobile-header-donate" to="/donate" aria-label="Support our mission – Donate">
-              <Heart size={15} className="donate-heart-icon" aria-hidden="true" />
-              <span>Donate</span>
+              <span className="donate-icon-bubble">
+                <Heart size={13} className="donate-heart-icon" aria-hidden="true" />
+              </span>
+              <span className="donate-btn-text">Donate</span>
             </Link>
             <button
               className="icon-button menu-button"

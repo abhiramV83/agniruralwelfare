@@ -3183,9 +3183,11 @@ body { font-size: 16px; line-height: 1.7; }
 .site-header nav {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: clamp(6px, 1.1vw, 14px);
+  justify-content: flex-start;
+  gap: clamp(4px, 0.8vw, 12px);
   flex: 1;
+  min-width: 0;
+  margin: 0 10px;
 }
 .site-header nav > a {
   display: inline-flex;
@@ -3575,16 +3577,16 @@ body { font-size: 16px; line-height: 1.7; }
   justify-content: center;
   gap: 8px;
   min-height: 40px !important;
-  padding: 8px 20px !important;
+  padding: 6px 16px 6px 8px !important;
   border-radius: 9999px !important;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
   font-weight: 800 !important;
-  letter-spacing: 0.035em;
+  letter-spacing: 0.025em;
   color: #ffffff !important;
-  background: linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
-  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.6) !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+  background: linear-gradient(135deg, #059669 0%, #0d9488 50%, #10b981 100%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 4px 16px rgba(13, 148, 136, 0.35), inset 0 1px 1.5px rgba(255, 255, 255, 0.6) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
   cursor: pointer;
   overflow: hidden;
   text-decoration: none !important;
@@ -3598,10 +3600,10 @@ body { font-size: 16px; line-height: 1.7; }
 .header-actions .button.donate-action-btn:hover,
 .button.donate-btn:hover,
 .mobile-header-donate:hover {
-  background: linear-gradient(135deg, #047857 0%, #059669 50%, #10b981 100%) !important;
-  transform: translateY(-2px) scale(1.03) !important;
-  box-shadow: 0 8px 28px rgba(16, 185, 129, 0.6), 0 0 20px rgba(52, 211, 153, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.8) !important;
-  border-color: rgba(255, 255, 255, 0.8) !important;
+  background: linear-gradient(135deg, #047857 0%, #059669 50%, #0d9488 100%) !important;
+  transform: translateY(-2px) scale(1.02) !important;
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+  border-color: rgba(255, 255, 255, 0.85) !important;
   color: #ffffff !important;
 }
 
@@ -3613,25 +3615,45 @@ body { font-size: 16px; line-height: 1.7; }
   box-shadow: 0 2px 10px rgba(16, 185, 129, 0.4) !important;
 }
 
-/* Pulsing heart icon inside donate button */
+/* Luminous circular icon bubble for fully visible, high-contrast heart */
+.donate-icon-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), inset 0 1px 1px #ffffff;
+  flex-shrink: 0;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.button.donate-action-btn:hover .donate-icon-bubble,
+.mobile-header-donate:hover .donate-icon-bubble {
+  transform: scale(1.08);
+}
+
+/* Crimson heart icon inside donate button */
 .button.donate-action-btn .donate-heart-icon,
 .button.donate-btn .donate-heart-icon,
 .mobile-header-donate .donate-heart-icon,
 .mobile-donate svg {
-  width: 17px !important;
-  height: 17px !important;
-  color: #ff3366 !important;
-  fill: #ff3366 !important;
-  filter: drop-shadow(0 0 6px rgba(255, 51, 102, 0.85)) !important;
-  animation: donateHeartBeat 1.6s ease-in-out infinite !important;
+  width: 14px !important;
+  height: 14px !important;
+  color: #e11d48 !important;
+  fill: #e11d48 !important;
+  filter: drop-shadow(0 1px 2px rgba(225, 29, 72, 0.3)) !important;
+  animation: donateHeartBeat 1.8s ease-in-out infinite !important;
   flex-shrink: 0;
+  display: block !important;
 }
 
 @keyframes donateHeartBeat {
   0% { transform: scale(1); }
-  14% { transform: scale(1.24); }
+  14% { transform: scale(1.18); }
   28% { transform: scale(1); }
-  42% { transform: scale(1.20); }
+  42% { transform: scale(1.14); }
   70% { transform: scale(1); }
   100% { transform: scale(1); }
 }
