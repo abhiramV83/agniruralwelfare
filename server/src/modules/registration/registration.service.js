@@ -1,5 +1,4 @@
 import { registrationRepository } from "./registration.repository.js";
-import { getNextRegistrationId } from "../../registration-id.js";
 
 const allowedTypes = new Set(["Member", "Cadet", "Volunteer", "Intern & Alumni Member", "Employee"]);
 
@@ -29,12 +28,7 @@ export function parseRegistrationApplication(body) {
 }
 
 export async function createRegistrationApplication(payload, attachments) {
-  const regNo = payload.registrationNumber || await getNextRegistrationId(payload.type);
-  const item = await registrationRepository.createApplication({
-    ...payload,
-    registrationNumber: regNo,
-    attachments,
-  });
+  const item = await registrationRepository.createApplication({ ...payload, attachments });
   const messages = {
     Member: "Your Member Registration form is submitted successfully!\n\nThank You for Your Support!\n\nYour kindness and generosity help us create a better tomorrow.",
     Employee: "Your Employee Registration form is submitted successfully!\n\nThank You for Your Support!\n\nYour kindness and generosity help us create a better tomorrow.",
@@ -42,12 +36,5 @@ export async function createRegistrationApplication(payload, attachments) {
     Volunteer: "Your Volunteer Registration form is submitted successfully!\n\nThank You for Your Support!\n\nYour kindness and generosity help us create a better tomorrow.",
     "Intern & Alumni Member": "Your Internship & Alumni Application form is submitted successfully!\n\nThank You for Your Support!\n\nYour kindness and generosity help us create a better tomorrow.",
   };
-  const docObj = item?.toObject ? item.toObject() : item;
-  return {
-    ...docObj,
-    registrationId: item.registrationId,
-    registrationNumber: regNo,
-    status: item.status,
-    message: messages[payload.type] || messages.Employee,
-  };
+  return { registrationId: item.registrationId, status: item.status, message: messages[payload.type] };
 }
