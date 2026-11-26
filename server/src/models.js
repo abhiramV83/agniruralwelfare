@@ -217,7 +217,7 @@ export const RegistrationApplication = model(
     {
       recordKind: { type: String, enum: ["formRegistration"], default: "formRegistration" },
       registrationId: { type: String, unique: true, default: () => `ARWS-${randomUUID()}` },
-      type: { type: String, enum: ["Member", "Cadet", "Volunteer", "Intern & Alumni Member"], required: true },
+      type: { type: String, enum: ["Member", "Cadet", "Volunteer", "Intern & Alumni Member", "Employee"], required: true },
       data: { type: Schema.Types.Mixed, required: true },
       attachments: [{ name: text(false, 200), fileId: text(true, 80), filename: text(true, 200), mimetype: text(true, 120), size: { type: Number, required: true }, bucket: { type: String, enum: ["privateFiles", "publicFiles"], required: true } }],
       status: { type: String, enum: ["pending", "approved", "accepted", "rejected"], default: "pending" },

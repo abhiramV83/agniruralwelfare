@@ -696,6 +696,27 @@ export function Donate() {
 
   return (
     <Page title={c.donate.heading} intro={c.donate.intro}>
+      <div className="donation-back-home-wrap" style={{ marginBottom: "18px" }}>
+        <Link
+          to="/"
+          className="button secondary small back-to-home-btn"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            textDecoration: "none",
+            fontWeight: 650,
+            padding: "8px 18px",
+            borderRadius: "999px",
+            fontSize: "13.5px",
+            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
+          }}
+          aria-label="Return to AGNI Homepage"
+        >
+          <ArrowLeft size={16} />
+          <span>Back to Home</span>
+        </Link>
+      </div>
       <div className="donation-layout">
         <Reveal className="glass donation-form">
           {/* Donation Mode Tabs */}
@@ -1081,8 +1102,9 @@ export function Donate() {
                   <Heart size={14} />
                   <span>Make Another Contribution</span>
                 </button>
-                <Link to="/" className="button secondary">
-                  <span>Return to Home</span>
+                <Link to="/" className="button secondary back-to-home-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <ArrowLeft size={14} />
+                  <span>Back to Home</span>
                 </Link>
               </div>
             </div>

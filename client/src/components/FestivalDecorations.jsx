@@ -8,94 +8,104 @@ import { getCalendarOverview } from "../services/indian-calendar";
  */
 function DiyaMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M12 2C12 2 9 6.5 9 8.5C9 10.1569 10.3431 11.5 12 11.5C13.6569 11.5 15 10.1569 15 8.5C15 6.5 12 2 12 2Z" fill="#ffedd5" stroke="#ea580c" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M4 14C4 18.4183 7.58172 22 12 22C16.4183 22 20 18.4183 20 14H4Z" fill="#fef3c7" stroke="#b45309" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M2 14H22" stroke="#b45309" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="12" cy="7.5" r="1.5" fill="#f97316" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#fde68a" strokeWidth="0.8" />
+      <path d="M12 3C12 3 9.5 6.5 9.5 8.5C9.5 10 10.5 11.2 12 11.2C13.5 11.2 14.5 10 14.5 8.5C14.5 6.5 12 3 12 3Z" fill="#f59e0b" stroke="#d97706" strokeWidth="1" />
+      <path d="M5 13.5C5 17.5 8.1 20.2 12 20.2C15.9 20.2 19 17.5 19 13.5H5Z" fill="#b45309" stroke="#78350f" strokeWidth="1" />
+      <circle cx="12" cy="7.5" r="1.3" fill="#ef4444" />
     </svg>
   );
 }
 
 function FlowersMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" fill="#fde047" stroke="#ca8a04" strokeWidth="1.2" />
-      <path d="M12 2C13.5 5 15.5 6 18 6C15.5 8 15 10.5 16 13.5C13.5 12.5 11 13.5 9 16C9 13 7.5 11.5 5 12C7.5 10.5 8 8 7 5.5C9.5 7 11.5 6 12 2Z" fill="#f43f5e" opacity="0.85" />
-      <circle cx="12" cy="6" r="2.5" fill="#f472b6" />
-      <circle cx="17" cy="9" r="2.5" fill="#ec4899" />
-      <circle cx="16" cy="15" r="2.5" fill="#fb7185" />
-      <circle cx="8" cy="15" r="2.5" fill="#fb923c" />
-      <circle cx="7" cy="9" r="2.5" fill="#e879f9" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#fbcfe8" strokeWidth="0.8" />
+      <circle cx="12" cy="12" r="3.2" fill="#fde047" stroke="#ca8a04" strokeWidth="1.2" />
+      <path d="M12 2C13.5 5 15.5 6 18 6C15.5 8 15 10.5 16 13.5C13.5 12.5 11 13.5 9 16C9 13 7.5 11.5 5 12C7.5 10.5 8 8 7 5.5C9.5 7 11.5 6 12 2Z" fill="#f43f5e" opacity="0.9" />
+      <circle cx="12" cy="6" r="2.2" fill="#ec4899" />
+      <circle cx="17" cy="9" r="2.2" fill="#db2777" />
+      <circle cx="16" cy="15" r="2.2" fill="#e11d48" />
+      <circle cx="8" cy="15" r="2.2" fill="#f97316" />
+      <circle cx="7" cy="9" r="2.2" fill="#c026d3" />
     </svg>
   );
 }
 
 function KitesMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M12 2L20 10L12 18L4 10L12 2Z" fill="#fed7aa" stroke="#ea580c" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M12 2V18" stroke="#c2410c" strokeWidth="1.2" />
-      <path d="M4 10C8 13 16 13 20 10" stroke="#c2410c" strokeWidth="1.2" />
-      <path d="M12 18L10 22H14L12 18Z" fill="#ea580c" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#fed7aa" strokeWidth="0.8" />
+      <path d="M12 3L19 10L12 17L5 10L12 3Z" fill="#f97316" stroke="#c2410c" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M12 3V17" stroke="#ffffff" strokeWidth="1.2" />
+      <path d="M5 10C8.5 13 15.5 13 19 10" stroke="#ffffff" strokeWidth="1.2" />
+      <path d="M12 17L10 21H14L12 17Z" fill="#ea580c" />
     </svg>
   );
 }
 
 function ColorsMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="7" cy="8" r="4" fill="#38bdf8" opacity="0.8" />
-      <circle cx="17" cy="9" r="4.5" fill="#ec4899" opacity="0.8" />
-      <circle cx="12" cy="16" r="5" fill="#facc15" opacity="0.8" />
-      <circle cx="12" cy="11" r="2.5" fill="#a855f7" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#e2e8f0" strokeWidth="0.8" />
+      <circle cx="7.5" cy="8.5" r="4" fill="#0284c7" opacity="0.85" />
+      <circle cx="16.5" cy="9" r="4.2" fill="#db2777" opacity="0.85" />
+      <circle cx="12" cy="16" r="4.5" fill="#eab308" opacity="0.9" />
+      <circle cx="12" cy="11.5" r="2.8" fill="#7c3aed" />
     </svg>
   );
 }
 
 function TricolorMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="5" rx="1" fill="#ff9933" />
-      <rect x="3" y="9" width="18" height="5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.5" />
-      <rect x="3" y="14" width="18" height="5" rx="1" fill="#138808" />
-      <circle cx="12" cy="11.5" r="2" fill="none" stroke="#000080" strokeWidth="0.9" />
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="2.5" y="4.5" width="19" height="5" rx="1" fill="#ff9933" />
+      <rect x="2.5" y="9.5" width="19" height="5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.5" />
+      <rect x="2.5" y="14.5" width="19" height="5" rx="1" fill="#138808" />
+      <circle cx="12" cy="12" r="2.2" fill="none" stroke="#000080" strokeWidth="0.9" />
+      <path d="M12 9.8V14.2M9.8 12H14.2" stroke="#000080" strokeWidth="0.6" />
     </svg>
   );
 }
 
 function CrescentMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21C15.0693 21 17.7712 19.4616 19.3879 17.1065C15.228 17.3486 11.597 13.9859 11.597 9.8C11.597 6.94273 13.2084 4.45781 15.5684 3.20015C14.459 3.06889 13.2508 3 12 3Z" fill="#a7f3d0" stroke="#059669" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M18 5L18.7 6.8L20.5 7L19.1 8.2L19.6 10L18 9L16.4 10L16.9 8.2L15.5 7L17.3 6.8L18 5Z" fill="#34d399" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#a7f3d0" strokeWidth="0.8" />
+      <path d="M12 4C7.5 4 4 7.5 4 12C4 16.5 7.5 20 12 20C14.8 20 17.2 18.5 18.6 16.3C15 16.5 11.8 13.5 11.8 9.8C11.8 7.3 13.2 5.1 15.3 4.1C14.3 4 13.1 4 12 4Z" fill="#059669" stroke="#047857" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M17.5 6L18.1 7.4L19.5 7.6L18.4 8.5L18.8 9.9L17.5 9.1L16.2 9.9L16.6 8.5L15.5 7.6L16.9 7.4L17.5 6Z" fill="#10b981" />
     </svg>
   );
 }
 
 function StarMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M12 2L14.8 8.5L22 9.2L16.5 14L18.2 21L12 17.2L5.8 21L7.5 14L2 9.2L9.2 8.5L12 2Z" fill="#fef08a" stroke="#ca8a04" strokeWidth="1.5" strokeLinejoin="round" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#fef08a" strokeWidth="0.8" />
+      <path d="M12 3L14.6 8.8L21 9.5L16.2 13.8L17.6 20L12 16.8L6.4 20L7.8 13.8L3 9.5L9.4 8.8L12 3Z" fill="#eab308" stroke="#ca8a04" strokeWidth="1.2" strokeLinejoin="round" />
     </svg>
   );
 }
 
 function FlameMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M12 2C12 2 15 6 15 9C15 10.5 14 12 12 13C10 12 9 10.5 9 9C9 6 12 2 12 2Z" fill="#f97316" />
-      <path d="M12 6C16 11 18 14 18 17C18 20.3137 15.3137 23 12 23C8.68629 23 6 20.3137 6 17C6 14 8 11 12 6Z" fill="#ea580c" opacity="0.8" />
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#fed7aa" strokeWidth="0.8" />
+      <path d="M12 3C12 3 15 6.5 15 9.5C15 11 14 12.5 12 13.5C10 12.5 9 11 9 9.5C9 6.5 12 3 12 3Z" fill="#f97316" />
+      <path d="M12 7C15.5 11.5 17 14 17 17C17 19.8 14.8 21 12 21C9.2 21 7 19.8 7 17C7 14 8.5 11.5 12 7Z" fill="#ea580c" opacity="0.9" />
     </svg>
   );
 }
 
 function ChakraMotifSvg() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="#2563eb" strokeWidth="1.5" />
-      <circle cx="12" cy="12" r="2" fill="#2563eb" />
-      <path d="M12 3V21M3 12H21M5.6 5.6L18.4 18.4M5.6 18.4L18.4 5.6" stroke="#2563eb" strokeWidth="1" />
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.8" />
+      <circle cx="12" cy="12" r="8.5" stroke="#000080" strokeWidth="1.2" />
+      <circle cx="12" cy="12" r="2" fill="#000080" />
+      <path d="M12 3.8V20.2M3.8 12H20.2M6.2 6.2L17.8 17.8M6.2 17.8L17.8 6.2" stroke="#000080" strokeWidth="1.1" />
+      <path d="M12 12l2.2-5.4M12 12l-2.2 5.4M12 12l5.4 2.2M12 12l-5.4-2.2" stroke="#000080" strokeWidth="0.75" />
+      <path d="M12 12l-2.2-5.4M12 12l2.2 5.4M12 12l-5.4 2.2M12 12l5.4-2.2" stroke="#000080" strokeWidth="0.75" />
     </svg>
   );
 }
@@ -135,16 +145,22 @@ export function FestiveBanner() {
     };
   }, []);
 
-  const activeFestival = calendarData?.activeFestival;
+  const activeFestival = calendarData?.activeFestival || {
+    id: "everyday-special",
+    name: "AGNI Rural Welfare & Empowerment",
+    culturalMotif: "flame",
+    greeting: "Spreading Joy Through Community Welfare & Service",
+    socialMessage: "AGNI Rural Welfare Society actively conducts grassroots education, healthcare camps, youth leadership, and women empowerment across West Bengal.",
+  };
   const isEnabled = calendarData?.settings?.enableFestiveBanner !== false;
   const customMessage = calendarData?.settings?.customMessage || "";
 
-  // If no active festival, or feature disabled, or dismissed by user
-  if (!activeFestival || !isEnabled || dismissed) {
+  // If feature disabled, or dismissed by user
+  if (!isEnabled || dismissed) {
     return null;
   }
 
-  const MotifComponent = MOTIF_COMPONENTS[activeFestival.culturalMotif] || DiyaMotifSvg;
+  const MotifComponent = MOTIF_COMPONENTS[activeFestival.culturalMotif] || FlameMotifSvg;
 
   return (
     <aside
@@ -156,10 +172,22 @@ export function FestiveBanner() {
         <div className="festive-banner-inner">
           <div className="festive-banner-content">
             <div
-              className={`festive-motif-badge motif-${activeFestival.culturalMotif || "diya"}`}
-              aria-hidden="true"
+              className={`festive-motif-badge motif-${activeFestival.culturalMotif || "flame"}`}
+              aria-label={activeFestival.name}
+              role="img"
             >
-              <MotifComponent />
+              {activeFestival.imageUrl ? (
+                <img
+                  src={activeFestival.imageUrl}
+                  alt={activeFestival.name}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              ) : (
+                <MotifComponent />
+              )}
             </div>
             <div className="festive-text-wrap">
               <div className="festive-headline">

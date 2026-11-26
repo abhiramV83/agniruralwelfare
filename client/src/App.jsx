@@ -21,6 +21,8 @@ const Documentation = React.lazy(() => import("./pages").then((m) => ({ default:
 const Supporters = React.lazy(() => import("./pages").then((m) => ({ default: m.Supporters })));
 const Contact = React.lazy(() => import("./pages").then((m) => ({ default: m.Contact })));
 const ComingSoon = React.lazy(() => import("./pages").then((m) => ({ default: m.ComingSoon })));
+const JobsPage = React.lazy(() => import("./pages/JobsPage"));
+const EmployeeRegistrationForm = React.lazy(() => import("./features/registration/EmployeeRegistrationForm"));
 
 const AuthPage = React.lazy(() => import("./workflows").then((m) => ({ default: m.AuthPage })));
 const Donate = React.lazy(() => import("./workflows").then((m) => ({ default: m.Donate })));
@@ -386,9 +388,9 @@ export default function App() {
                   <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
                   <span>Donate Now</span>
                 </Link>
-                <Link className="button secondary epfo-drawer-btn" to="/epfo" onClick={() => setMenu(false)}>
-                  <Landmark size={15} className="epfo-icon" aria-hidden="true" />
-                  <span>EPFO &amp; Employee PF</span>
+                <Link className="button secondary donate-membership-btn" to="/membership" onClick={() => setMenu(false)}>
+                  <Users size={15} aria-hidden="true" />
+                  <span>Society Membership</span>
                 </Link>
               </div>
             </div>
@@ -561,17 +563,17 @@ export default function App() {
                     </div>
                   </Link>
                   <Link
-                    to="/epfo"
-                    className={`login-dropdown-item${location.pathname.startsWith("/epfo") ? " current" : ""}`}
+                    to="/donate?kind=Membership"
+                    className={`login-dropdown-item${location.pathname === "/donate" && location.search.includes("kind=Membership") ? " current" : ""}`}
                     role="menuitem"
                     onClick={() => setDonateDropdownOpen(false)}
                   >
-                    <span className="dropdown-ai-icon-pill epfo-pill">
-                      <Landmark size={18} aria-hidden="true" />
+                    <span className="dropdown-ai-icon-pill register-pill">
+                      <Users size={18} aria-hidden="true" />
                     </span>
                     <div className="dropdown-item-details">
-                      <span className="dropdown-item-label">EPFO &amp; Employee PF</span>
-                      <span className="dropdown-item-hint">Employee PF &amp; EPFO assistance portal</span>
+                      <span className="dropdown-item-label">Society Membership</span>
+                      <span className="dropdown-item-hint">Annual &amp; monthly membership support</span>
                     </div>
                   </Link>
                 </div>
@@ -579,6 +581,17 @@ export default function App() {
             </div>
           </div>
           <div className="header-mobile-right">
+            {user ? (
+              <Link className="button secondary mobile-header-login" to={user.role === "admin" ? "/admin" : "/member"} aria-label={user.role === "admin" ? "Admin Portal" : "Member Profile"}>
+                {user.role === "admin" ? <AiAdminIcon size={15} aria-hidden="true" /> : <UserCheck size={15} aria-hidden="true" />}
+                <span>{user.role === "admin" ? "Admin" : "Profile"}</span>
+              </Link>
+            ) : (
+              <Link className="button secondary mobile-header-login" to="/login" aria-label="Sign In to Your Account">
+                <AiLoginIcon size={15} aria-hidden="true" />
+                <span>Login</span>
+              </Link>
+            )}
             <Link className="button donate-action-btn mobile-header-donate" to="/donate" aria-label="Support our mission – Donate">
               <Heart size={15} className="donate-heart-icon" aria-hidden="true" />
               <span>Donate</span>
@@ -609,14 +622,15 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<About />} />
               <Route path="/gallery" element={<GalleryPage />} />
-              <Route path="/jobs" element={<ComingSoon />} />
+              <Route path="/jobs" element={<JobsPage />} />
+              <Route path="/employee-registration" element={<EmployeeRegistrationForm />} />
               <Route path="/documentation" element={<Documentation />} />
               <Route path="/membership" element={<Membership />} />
               <Route path="/volunteer" element={<Volunteer />} />
               <Route path="/supporters" element={<Supporters />} />
               <Route path="/donate" element={<Donate />} />
-              <Route path="/epfo" element={<EpfoModule />} />
-              <Route path="/epfo/*" element={<EpfoModule />} />
+              <Route path="/epfo" element={<Protected admin><EpfoModule /></Protected>} />
+              <Route path="/epfo/*" element={<Protected admin><EpfoModule /></Protected>} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/login" element={<AuthPage />} />
               <Route

@@ -810,19 +810,19 @@ export function createApp(cfg) {
     ),
   );
 
-  // EPFO & Employee PF Public & Member Routes
+  // EPFO & Employee PF Management Routes — Protected by Server-Side Admin Authorization
+  app.use("/api/epfo", auth, adminOnly);
   app.post(
     "/api/epfo/apply",
-    submissionLimit,
     upload.array("documents", 5),
     wrap((req, res) => submitEpfoApplication(req, res, cfg))
   );
-  app.post("/api/epfo/payment/initiate", submissionLimit, wrap(handleInitiatePayment));
-  app.post("/api/epfo/payment/verify", submissionLimit, wrap((req, res) => handleVerifyPayment(req, res, cfg)));
+  app.post("/api/epfo/payment/initiate", wrap(handleInitiatePayment));
+  app.post("/api/epfo/payment/verify", wrap((req, res) => handleVerifyPayment(req, res, cfg)));
   app.post("/api/epfo/calculate", wrap(handleCalculatePf));
-  app.post("/api/epfo/assistance", submissionLimit, wrap(handleAssistanceRequest));
+  app.post("/api/epfo/assistance", wrap(handleAssistanceRequest));
   app.get("/api/epfo/applications/:id/acknowledgement", wrap((req, res) => handleDownloadAcknowledgement(req, res, cfg)));
-  app.get("/api/epfo/dashboard/mine", auth, wrap(getEmployeeDashboard));
+  app.get("/api/epfo/dashboard/mine", wrap(getEmployeeDashboard));
 
   // Public Payment Receipt Routes
   app.get("/api/receipts/:receiptNumber/download", wrap((req, res) => handleDownloadReceiptPdf(req, res, cfg)));

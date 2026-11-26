@@ -29,6 +29,10 @@ const categoryPrefixMap = {
   "Alumni & Intern": "INT",
   "ALUMNI & INTERN": "INT",
   "Alumni & Intern Member": "INT",
+  Employee: "EMP",
+  Employees: "EMP",
+  EMPLOYEE: "EMP",
+  "Register Employee": "EMP",
 };
 
 export function getCategoryPrefix(category) {
@@ -36,6 +40,7 @@ export function getCategoryPrefix(category) {
   for (const [key, prefix] of Object.entries(categoryPrefixMap)) {
     if (category.toLowerCase() === key.toLowerCase()) return prefix;
   }
+  if (/employee/i.test(category)) return "EMP";
   if (/cadet/i.test(category)) return "CAD";
   if (/volunteer/i.test(category)) return "VOL";
   if (/alumni\s*&\s*intern|intern\s*&\s*alumni/i.test(category)) return "INT";
@@ -46,6 +51,7 @@ export function getCategoryPrefix(category) {
 
 export function getControlledCategory(category) {
   if (!category) return "MEMBER";
+  if (/employee/i.test(category)) return "EMPLOYEE";
   if (/cadet/i.test(category)) return "CADET";
   if (/volunteer/i.test(category)) return "VOLUNTEER";
   if (/alumni|intern/i.test(category)) return "ALUMNI & INTERN";

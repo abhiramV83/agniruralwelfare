@@ -93,7 +93,8 @@ export async function submitRegistrationApplication(req, res, cfg) {
       attachments.push({ name: saved.filename, fileId: saved.fileId, filename: saved.filename, mimetype: saved.mimetype, size: saved.size, bucket: saved.bucket });
     }
     let exactCat = "MEMBER";
-    if (/cadet/i.test(type)) exactCat = "CADET";
+    if (/employee/i.test(type)) exactCat = "EMPLOYEE";
+    else if (/cadet/i.test(type)) exactCat = "CADET";
     else if (/volunteer/i.test(type)) exactCat = "VOLUNTEER";
     else if (/alumni|intern/i.test(type)) exactCat = "ALUMNI & INTERN";
 

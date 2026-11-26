@@ -264,9 +264,12 @@ export async function handleDownloadAcknowledgement(req, res, cfg) {
  * Stateless EPF contribution calculator endpoint.
  */
 export function handleCalculatePf(req, res) {
-  const { pfWage } = req.body || {};
-  const result = calculatePfContributions(pfWage);
-  return res.json(result);
+  const { pfWage, basicSalary, dearnessAllowance } = req.body || {};
+  const wage = pfWage !== undefined && pfWage !== null
+    ? pfWage
+    : (Number(basicSalary) || 0) + (Number(dearnessAllowance) || 0);
+  const result = calculatePfContributions(wage);
+  return res.json({ status: "success", data: result, ...result });
 }
 
 /**
