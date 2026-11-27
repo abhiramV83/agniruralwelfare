@@ -99,13 +99,33 @@ function FlameMotifSvg() {
 
 function ChakraMotifSvg() {
   return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.8" />
-      <circle cx="12" cy="12" r="8.5" stroke="#000080" strokeWidth="1.2" />
-      <circle cx="12" cy="12" r="2" fill="#000080" />
-      <path d="M12 3.8V20.2M3.8 12H20.2M6.2 6.2L17.8 17.8M6.2 17.8L17.8 6.2" stroke="#000080" strokeWidth="1.1" />
-      <path d="M12 12l2.2-5.4M12 12l-2.2 5.4M12 12l5.4 2.2M12 12l-5.4-2.2" stroke="#000080" strokeWidth="0.75" />
-      <path d="M12 12l-2.2-5.4M12 12l2.2 5.4M12 12l-5.4 2.2M12 12l5.4-2.2" stroke="#000080" strokeWidth="0.75" />
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Ashoka Chakra">
+      {/* Pristine white circular backing disc ensuring maximum contrast */}
+      <circle cx="12" cy="12" r="11" fill="#ffffff" stroke="#bfdbfe" strokeWidth="0.9" />
+      
+      {/* Outer concentric navy rims */}
+      <circle cx="12" cy="12" r="8.8" stroke="#000080" strokeWidth="1.3" fill="none" />
+      <circle cx="12" cy="12" r="9.7" stroke="#000080" strokeWidth="0.6" strokeDasharray="0.6 1.95" fill="none" />
+      
+      {/* 24 Authentic Indian Ashoka Chakra Spokes */}
+      <g stroke="#000080" strokeWidth="0.75" strokeLinecap="round">
+        <line x1="3.2" y1="12" x2="20.8" y2="12" />
+        <line x1="3.5" y1="9.72" x2="20.5" y2="14.28" />
+        <line x1="4.38" y1="7.6" x2="19.62" y2="16.4" />
+        <line x1="5.78" y1="5.78" x2="18.22" y2="18.22" />
+        <line x1="7.6" y1="4.38" x2="16.4" y2="19.62" />
+        <line x1="9.72" y1="3.5" x2="14.28" y2="20.5" />
+        <line x1="12" y1="3.2" x2="12" y2="20.8" />
+        <line x1="14.28" y1="3.5" x2="9.72" y2="20.5" />
+        <line x1="16.4" y1="4.38" x2="7.6" y2="19.62" />
+        <line x1="18.22" y1="5.78" x2="5.78" y2="18.22" />
+        <line x1="19.62" y1="7.6" x2="4.38" y2="16.4" />
+        <line x1="20.5" y1="9.72" x2="3.5" y2="14.28" />
+      </g>
+      
+      {/* Central Hub & Point */}
+      <circle cx="12" cy="12" r="2.2" fill="#000080" />
+      <circle cx="12" cy="12" r="0.8" fill="#ffffff" />
     </svg>
   );
 }

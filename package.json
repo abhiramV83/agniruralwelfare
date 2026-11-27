@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "node tools/dev.cjs",
+    "start": "node tools/dev.cjs",
     "build": "npm --prefix client run build",
     "test": "npm --prefix server test",
     "check:predeploy": "npm test && npm run build",

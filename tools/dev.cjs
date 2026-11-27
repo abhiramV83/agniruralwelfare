@@ -8,14 +8,15 @@ const activeProcesses = new Map();
 // Helper to free ports from stale/orphaned processes before starting
 function freePorts(ports) {
   if (process.platform !== "win32") return;
-  for (const port of ports) {
-    try {
-      const output = execSync(`netstat -ano | findstr ":${port} "`, { encoding: "utf8" });
-      const lines = output.trim().split("\n");
+  try {
+    const output = execSync("netstat -ano", { encoding: "utf8" });
+    const lines = output.split(/\r?\n/);
+    for (const port of ports) {
+      const portRegex = new RegExp(`[:.]${port}\\s+.*\\bLISTENING\\s+(\\d+)`, "i");
       for (const line of lines) {
-        if (line.includes("LISTENING")) {
-          const parts = line.trim().split(/\s+/);
-          const pid = parts[parts.length - 1];
+        const match = line.match(portRegex);
+        if (match) {
+          const pid = match[1];
           if (pid && pid !== String(process.pid) && pid !== "0") {
             try {
               execSync(`taskkill /F /PID ${pid} /T`, { stdio: "ignore" });
@@ -24,8 +25,8 @@ function freePorts(ports) {
           }
         }
       }
-    } catch {}
-  }
+    }
+  } catch {}
 }
 
 // Clean ports 5001 (API) and 5173 (Client)
