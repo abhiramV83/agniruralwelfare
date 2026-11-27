@@ -26,6 +26,7 @@ const EmployeeRegistrationForm = React.lazy(() => import("./features/registratio
 
 const AuthPage = React.lazy(() => import("./workflows").then((m) => ({ default: m.AuthPage })));
 const Donate = React.lazy(() => import("./workflows").then((m) => ({ default: m.Donate })));
+const EmployeeWelfarePage = React.lazy(() => import("./features/welfare/EmployeeWelfarePage").then((m) => ({ default: m.EmployeeWelfarePage })));
 const InternshipForm = React.lazy(() => import("./workflows").then((m) => ({ default: m.InternshipForm })));
 const Enrollment = React.lazy(() => import("./workflows").then((m) => ({ default: m.Enrollment })));
 const Member = React.lazy(() => import("./workflows").then((m) => ({ default: m.Member })));
@@ -161,7 +162,7 @@ export default function App() {
   const [scrolled, setScrolled] = useState(false);
   const [sectionFocus, setSectionFocus] = useState(location.pathname);
   const [footerVisible, setFooterVisible] = useState(false);
-  const mobileDonateHidden = footerVisible || location.pathname.startsWith("/epfo") || ["/donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship"].includes(location.pathname);
+  const mobileDonateHidden = footerVisible || location.pathname.startsWith("/epfo") || ["/donate", "/epfo-donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship"].includes(location.pathname);
   useEffect(() => {
     let live = true;
     try {
@@ -404,9 +405,9 @@ export default function App() {
                   <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
                   <span>Donate Now</span>
                 </Link>
-                <Link className="button secondary donate-membership-btn" to="/membership" onClick={() => setMenu(false)}>
-                  <Users size={15} aria-hidden="true" />
-                  <span>Society Membership</span>
+                <Link className="button secondary donate-membership-btn" to="/epfo-donate" onClick={() => setMenu(false)}>
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>EPFO Donate</span>
                 </Link>
               </div>
             </div>
@@ -581,17 +582,17 @@ export default function App() {
                     </div>
                   </Link>
                   <Link
-                    to="/donate?kind=Membership"
-                    className={`login-dropdown-item${location.pathname === "/donate" && location.search.includes("kind=Membership") ? " current" : ""}`}
+                    to="/epfo-donate"
+                    className={`login-dropdown-item${location.pathname === "/epfo-donate" ? " current" : ""}`}
                     role="menuitem"
                     onClick={() => setDonateDropdownOpen(false)}
                   >
-                    <span className="dropdown-ai-icon-pill register-pill">
-                      <Users size={18} aria-hidden="true" />
+                    <span className="dropdown-ai-icon-pill register-pill" style={{ background: "rgba(16, 185, 129, 0.15)", color: "#10b981" }}>
+                      <ShieldCheck size={18} aria-hidden="true" />
                     </span>
                     <div className="dropdown-item-details">
-                      <span className="dropdown-item-label">Society Membership</span>
-                      <span className="dropdown-item-hint">Annual &amp; monthly membership support</span>
+                      <span className="dropdown-item-label">EPFO Donate</span>
+                      <span className="dropdown-item-hint">Employee Welfare Contribution Initiative</span>
                     </div>
                   </Link>
                 </div>
@@ -649,6 +650,7 @@ export default function App() {
               <Route path="/volunteer" element={<Volunteer />} />
               <Route path="/supporters" element={<Supporters />} />
               <Route path="/donate" element={<Donate />} />
+              <Route path="/epfo-donate" element={<EmployeeWelfarePage />} />
               <Route path="/epfo" element={<Protected admin><EpfoModule /></Protected>} />
               <Route path="/epfo/*" element={<Protected admin><EpfoModule /></Protected>} />
               <Route path="/contact" element={<Contact />} />

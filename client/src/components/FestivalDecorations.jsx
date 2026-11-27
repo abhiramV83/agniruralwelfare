@@ -193,6 +193,17 @@ export function FestiveBanner() {
           <div className="festive-banner-content">
             <div
               className={`festive-motif-badge motif-${activeFestival.culturalMotif || "flame"}`}
+              style={
+                activeFestival.culturalMotif === "chakra"
+                  ? {
+                      background: "#ffffff",
+                      borderColor: "#1d4ed8",
+                      borderWidth: "2px",
+                      borderStyle: "solid",
+                      boxShadow: "0 4px 14px rgba(29, 78, 216, 0.35)",
+                    }
+                  : undefined
+              }
               aria-label={activeFestival.name}
               role="img"
             >

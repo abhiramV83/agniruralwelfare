@@ -70,6 +70,18 @@ import {
   adminGetDonationsList,
   adminGetDonationDetails,
 } from "./modules/donation/donation.controller.js";
+import {
+  initiateWelfareContribution,
+  verifyWelfareContribution,
+  getWelfareContributionStatus,
+  submitUanAssistance,
+  getUanAssistanceStatus,
+  adminGetWelfareContributions,
+  adminExportWelfareContributionsCsv,
+  adminGetUanAssistanceRequests,
+  adminUpdateUanAssistanceRequest,
+  adminGetWelfareAnalytics,
+} from "./modules/welfare/welfare.controller.js";
 const wrap = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res, next)).catch(next);
 const readSiteCopy = async () => {
@@ -944,6 +956,15 @@ export function createApp(cfg) {
       });
     })
   );
+
+  // AGNI Employee Welfare Contribution Public Endpoints
+  app.post("/api/welfare-contributions/initiate", submissionLimit, wrap(initiateWelfareContribution));
+  app.post("/api/welfare-contributions/verify", submissionLimit, wrap((req, res) => verifyWelfareContribution(req, res, cfg)));
+  app.get("/api/welfare-contributions/:reference", wrap(getWelfareContributionStatus));
+
+  // UAN Assistance Guidance Public Endpoints
+  app.post("/api/uan-assistance", submissionLimit, wrap(submitUanAssistance));
+  app.get("/api/uan-assistance/:requestId", wrap(getUanAssistanceStatus));
   app.use("/api/admin", auth, adminOnly);
   const collections = {
     cadets: Cadet,
@@ -1969,6 +1990,13 @@ export function createApp(cfg) {
   app.get("/api/admin/donations/overview", wrap(adminGetDonationOverview));
   app.get("/api/admin/donations", wrap(adminGetDonationsList));
   app.get("/api/admin/donations/:id", wrap(adminGetDonationDetails));
+
+  // AGNI Employee Welfare Contribution & UAN Assistance Admin Endpoints
+  app.get("/api/admin/welfare-contributions/analytics", wrap(adminGetWelfareAnalytics));
+  app.get("/api/admin/welfare-contributions/export", wrap(adminExportWelfareContributionsCsv));
+  app.get("/api/admin/welfare-contributions", wrap(adminGetWelfareContributions));
+  app.get("/api/admin/uan-assistance", wrap(adminGetUanAssistanceRequests));
+  app.patch("/api/admin/uan-assistance/:id", wrap(adminUpdateUanAssistanceRequest));
   app.get(
     "/api/admin/:collection/export",
     wrap(async (req, res) => {

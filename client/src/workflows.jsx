@@ -40,6 +40,10 @@ import {
   QrCode,
   Copy,
   Check,
+  Utensils,
+  BookOpen,
+  HeartPulse,
+  GraduationCap,
 } from "lucide-react";
 import { AiLoginIcon, AiRegisterIcon, AiAdminIcon, AdvancedAiLogo } from "./AiIcons";
 import { useSuccessPopup, useConfirmationDialog } from "./success-popup-context";
@@ -47,6 +51,7 @@ import { ApplicationAiInsightsCard, AdminContentDrafter } from "./components/Adm
 import { AdminCalendarManagement } from "./components/AdminCalendarManagement";
 import { AdminEpfoManagement } from "./EpfoModule";
 import { AdminDonationManagement } from "./features/donations/AdminDonationManagement";
+import { AdminWelfareManagement } from "./features/welfare/AdminWelfareManagement";
 import {
   copy as c,
   Fields,
@@ -559,7 +564,7 @@ export function Donate() {
 
   const { showSuccessPopup } = useConfirmationDialog();
 
-  const presetAmounts = [500, 1000, 2500, 5000, 10000, 25000];
+  const presetAmounts = [500, 1000, 2000, 5000, 10000];
 
   const handleSelectPreset = (val) => {
     setAmount(val);
@@ -1117,20 +1122,35 @@ export function Donate() {
           <p style={{ fontSize: "13px", color: "var(--muted)", margin: "-8px 0 16px" }}>
             Click any impact tier below to instantly set your contribution amount:
           </p>
-          {c.donate.impacts.map((item) => (
-            <button
-              type="button"
-              key={item.amount}
-              className={`impact-item ${amount === item.amount ? "selected-impact" : ""}`}
-              onClick={() => {
-                handleSelectPreset(item.amount);
-                if (payStep !== "form") resetDonation();
-              }}
-            >
-              <strong>₹{item.amount.toLocaleString("en-IN")}</strong>
-              <span>{item.text}</span>
-            </button>
-          ))}
+          {c.donate.impacts.map((item) => {
+            const iconMap = {
+              500: Utensils,
+              1000: BookOpen,
+              2000: HeartPulse,
+              5000: GraduationCap,
+              10000: Users,
+            };
+            const ItemIcon = iconMap[item.amount] || Heart;
+            return (
+              <button
+                type="button"
+                key={item.amount}
+                className={`impact-item ${amount === item.amount ? "selected-impact" : ""}`}
+                onClick={() => {
+                  handleSelectPreset(item.amount);
+                  if (payStep !== "form") resetDonation();
+                }}
+              >
+                <div className="impact-icon-circle">
+                  <ItemIcon size={18} />
+                </div>
+                <div className="impact-item-text">
+                  <strong>₹{item.amount.toLocaleString("en-IN")}</strong>
+                  <span>{item.text}</span>
+                </div>
+              </button>
+            );
+          })}
 
           <div className="tax-exemption-badge glass" style={{ marginTop: "24px", padding: "14px", borderRadius: "10px", border: "1px solid rgba(13, 107, 97, 0.3)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, color: "var(--primary)" }}>
@@ -2416,7 +2436,13 @@ export function Admin() {
     setLoading(true);
     setError(null);
 
-    if (tab === "content-drafter" || tab === "calendar" || tab === "epfo" || tab === "donations") {
+    if (
+      tab === "content-drafter" ||
+      tab === "calendar" ||
+      tab === "epfo" ||
+      tab === "donations" ||
+      tab === "welfare-contributions"
+    ) {
       api("/admin/stats")
         .then((s) => {
           if (live) setStats(s);
@@ -2952,6 +2978,7 @@ export function Admin() {
     { id: "volunteers", label: "Volunteers" },
     { id: "interns", label: "Intern & Alumni" },
     { id: "donations", label: "Donation Management" },
+    { id: "welfare-contributions", label: "Employee Welfare Desk" },
     { id: "pledges", label: "Pledges" },
     { id: "gallery", label: "Gallery" },
     { id: "content-drafter", label: "Content Drafter" },
@@ -3025,12 +3052,17 @@ export function Admin() {
             </button>
           ))}
         </div>
-        {tab !== "gallery" && tab !== "content-drafter" && tab !== "calendar" && tab !== "epfo" && tab !== "donations" && (
-          <Action className="secondary" onClick={exportCSV} disabled={busy}>
-            <Download size={17} />
-            {c.demo.export}
-          </Action>
-        )}
+        {tab !== "gallery" &&
+          tab !== "content-drafter" &&
+          tab !== "calendar" &&
+          tab !== "epfo" &&
+          tab !== "donations" &&
+          tab !== "welfare-contributions" && (
+            <Action className="secondary" onClick={exportCSV} disabled={busy}>
+              <Download size={17} />
+              {c.demo.export}
+            </Action>
+          )}
       </div>
 
       {toastNotice && (
@@ -3043,7 +3075,13 @@ export function Admin() {
       <ErrorMessage error={error} />
 
       {/* MODULE 1: Advanced Filter & Search Toolbar */}
-      {tab !== "gallery" && tab !== "pledges" && tab !== "content-drafter" && tab !== "calendar" && tab !== "epfo" && tab !== "donations" && (
+      {tab !== "gallery" &&
+        tab !== "pledges" &&
+        tab !== "content-drafter" &&
+        tab !== "calendar" &&
+        tab !== "epfo" &&
+        tab !== "donations" &&
+        tab !== "welfare-contributions" && (
         <div className="admin-filter-container">
           <div className="admin-search-wrap">
             <Search size={16} aria-hidden="true" />
@@ -3217,6 +3255,8 @@ export function Admin() {
         <AdminCalendarManagement />
       ) : tab === "epfo" ? (
         <AdminEpfoManagement />
+      ) : tab === "welfare-contributions" ? (
+        <AdminWelfareManagement />
       ) : tab === "gallery" ? (
         <>
           <div className="glass application-card">

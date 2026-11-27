@@ -2328,31 +2328,74 @@ form > .button {
 .impact-item {
   display: flex;
   width: 100%;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 18px;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
   text-align: left;
-  padding: 20px 22px;
-  margin: 0 0 15px;
-  border: 1px solid var(--line);
-  border-left: 2px solid #b9ee8377;
-  background: #0d1a1d;
-  border-radius: 9px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-  transition:
-    border-color 0.2s,
-    background 0.2s;
-}
-.impact-item strong {
-  color: var(--accent);
-  font-size: 23px;
-  line-height: 1;
+  padding: 14px 18px;
+  margin: 0 0 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  background: var(--surface);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all 0.2s ease-in-out;
 }
 .impact-item:hover {
-  background: #1a3028;
-  border-color: #b9ee8380;
+  background: var(--surface-elevated, rgba(13, 107, 97, 0.06));
+  border-color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.impact-item.selected-impact {
+  background: rgba(13, 107, 97, 0.12);
+  border-color: var(--primary);
+  border-left-width: 5px;
+  box-shadow: 0 4px 14px rgba(13, 107, 97, 0.2);
+}
+[data-theme-mode="dark"] .impact-item.selected-impact {
+  background: rgba(13, 107, 97, 0.25);
+  border-color: #2dd4bf;
+}
+.impact-icon-circle {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(13, 107, 97, 0.12);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+[data-theme-mode="dark"] .impact-icon-circle {
+  background: rgba(45, 212, 191, 0.18);
+  color: #2dd4bf;
+}
+.impact-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.impact-item-text strong {
+  color: var(--primary);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+[data-theme-mode="dark"] .impact-item-text strong {
+  color: #2dd4bf;
+}
+.impact-item-text span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
 }
 .stepper {
   display: flex;

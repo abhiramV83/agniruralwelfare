@@ -921,20 +921,24 @@
     "supportNote": "✓ 100% of your support goes to our welfare programs",
     "impacts": [
       {
-        "amount": 100,
-        "text": "Provides books & stationery for one child"
-      },
-      {
         "amount": 500,
-        "text": "One month nutritious meal for a child"
+        "text": "Nutritious meal & supplementary books for a rural child"
       },
       {
         "amount": 1000,
-        "text": "Educational supplies for a student"
+        "text": "Educational supplies, stationery & uniform for a student"
+      },
+      {
+        "amount": 2000,
+        "text": "Free rural health checkup & essential medicines for an elderly villager"
       },
       {
         "amount": 5000,
-        "text": "Monthly support for rural education program"
+        "text": "Monthly support for rural tuition center & digital literacy training"
+      },
+      {
+        "amount": 10000,
+        "text": "Full community welfare support, coaching center operations & drinking water setup"
       }
     ],
     "membershipHeading": "Membership Contribution",

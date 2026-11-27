@@ -136,11 +136,11 @@
 }
 
 .festive-motif-badge.motif-chakra {
-  background: #ffffff;
-  color: #000080;
-  --motif-glow: rgba(30, 64, 175, 0.35);
-  border: 2px solid #1d4ed8;
-  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.3);
+  background: #ffffff !important;
+  color: #000080 !important;
+  --motif-glow: rgba(30, 64, 175, 0.45);
+  border: 2px solid #1d4ed8 !important;
+  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.35) !important;
 }
 
 .festive-text-wrap {
