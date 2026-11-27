@@ -1245,22 +1245,20 @@
    ADVANCED SEASONAL & INDIAN FESTIVAL THEME ENGINE (Website-wide Overlay)
    ========================================================================== */
 
-/* Website-Wide Atmospheric Integration */
+/* Website-Wide Atmospheric Integration - Baseline Theme Engine Defaults */
 [data-seasonal-theme],
 [data-festival-theme] {
-  /* Dynamic CSS variables injected by Theme Engine:
-     --festive-primary
-     --festive-accent
-     --festive-secondary
-     --festive-glow
-     --festive-hero-gradient
-     --festive-badge-bg
-     --festive-badge-border
-     --festive-badge-text
-     --festive-header-ribbon
-     --festive-card-border
-     --festive-active
-  */
+  --festive-primary: var(--primary, #10b981);
+  --festive-accent: var(--accent, #f59e0b);
+  --festive-secondary: var(--secondary, #0284c7);
+  --festive-glow: rgba(16, 185, 129, 0.15);
+  --festive-hero-gradient: none;
+  --festive-badge-bg: rgba(16, 185, 129, 0.12);
+  --festive-badge-border: rgba(16, 185, 129, 0.3);
+  --festive-badge-text: var(--primary, #10b981);
+  --festive-header-ribbon: linear-gradient(90deg, #10b981, #f59e0b, #0284c7);
+  --festive-card-border: var(--border, #e2e8f0);
+  --festive-active: var(--primary, #10b981);
 }
 
 /* Subtle Header Festive Ribbon */
