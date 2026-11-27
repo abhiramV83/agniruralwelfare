@@ -7,11 +7,29 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"],
-          motion: ["framer-motion"],
-          forms: ["react-hook-form", "@hookform/resolvers/zod", "zod"],
-          icons: ["lucide-react"],
+        manualChunks(id) {
+          if (id.includes("node_modules")) {
+            if (id.includes("react-dom") || id.includes("react-router-dom") || id.includes("/react/")) {
+              return "react";
+            }
+            if (id.includes("framer-motion")) {
+              return "motion";
+            }
+            if (id.includes("react-hook-form") || id.includes("@hookform") || id.includes("zod")) {
+              return "forms";
+            }
+            if (id.includes("lucide-react")) {
+              return "icons";
+            }
+          }
+          if (
+            id.includes("AdminDonationManagement") ||
+            id.includes("AdminWelfareManagement") ||
+            id.includes("AdminCalendarManagement") ||
+            id.includes("AdminAiAssistants")
+          ) {
+            return "admin-features";
+          }
         },
       },
     },

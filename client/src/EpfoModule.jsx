@@ -45,7 +45,7 @@ import { EpfoDonationSection } from "./features/epfo/EpfoDonationSection";
 import { api, download } from "./api";
 import { useAuth } from "./auth-context";
 import { useConfirmationDialog } from "./success-popup-context";
-import { Page } from "./pages";
+import { Page } from "./components";
 import { formatIST } from "./workflows";
 
 const STATES_OF_INDIA = [

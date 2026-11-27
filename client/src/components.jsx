@@ -325,3 +325,19 @@ export function ImageTranscript({ text }) {
     </span>
   );
 }
+
+export function Page({ title, intro, children, className = "" }) {
+  return (
+    <section className={`container page ${className}`}>
+      <Reveal className="page-heading">
+        <span className="eyebrow">Agni Rural Welfare Society</span>
+        <h1 className="page-title">
+          <img src="/assets/logo.png" alt="" aria-hidden="true" />
+          {title}
+        </h1>
+        {intro && <p>{intro}</p>}
+      </Reveal>
+      {children}
+    </section>
+  );
+}

@@ -11,9 +11,9 @@ import { Menu, X, ArrowUpRight, ChevronDown, Heart, Sun, Moon, House, Building2,
 import { AiLoginIcon, AiRegisterIcon, AiAdminIcon, AdvancedAiLogo } from "./AiIcons";
 import { copy as c, Action, replaceSiteCopy } from "./components";
 import { subscribeSession, refreshSession, api, setSession } from "./api";
-import { Home, About } from "./pages";
-
 // Route-level code splitting: heavy pages load on-demand for lightning-fast initial page load
+const Home = React.lazy(() => import("./pages").then((m) => ({ default: m.Home })));
+const About = React.lazy(() => import("./pages").then((m) => ({ default: m.About })));
 const GalleryPage = React.lazy(() => import("./pages").then((m) => ({ default: m.GalleryPage })));
 const Volunteer = React.lazy(() => import("./pages").then((m) => ({ default: m.Volunteer })));
 const Membership = React.lazy(() => import("./pages").then((m) => ({ default: m.Membership })));

@@ -60,8 +60,8 @@ import {
   Modal,
   Success,
   Reveal,
+  Page,
 } from "./components";
-import { Page } from "./pages";
 import { schemaFor } from "./schemas";
 import { useTimeGreeting } from "./time-greeting";
 import { api, setSession, formData, download } from "./api";

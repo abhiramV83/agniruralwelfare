@@ -82,6 +82,9 @@ userSchema.set("toJSON", {
     return ret;
   },
 });
+userSchema.index({ status: 1, role: 1 });
+userSchema.index({ email: 1 });
+userSchema.index({ registrationNumber: 1 });
 export const User = model("User", userSchema);
 export const Session = model(
   "Session",
@@ -258,7 +261,17 @@ export const RegistrationApplication = model(
       troopNo: text(false, 100),
       demo: { type: Boolean, default: true },
     },
-    { timestamps: true, strict: false, collection: "registrations" },
+    {
+      timestamps: true,
+      strict: false,
+      collection: "registrations",
+      indexes: [
+        { registrationId: 1 },
+        { status: 1 },
+        { type: 1 },
+        { createdAt: -1 },
+      ],
+    },
   ),
 );
 export const Pledge = model(

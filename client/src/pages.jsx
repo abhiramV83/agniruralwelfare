@@ -57,18 +57,7 @@ export function Welcome({ className = "" }) {
     </div>
   );
 }
-export function Page({ title, intro, children, className = "" }) {
-  return (
-    <section className={`container page ${className}`}>
-      <Reveal className="page-heading">
-        <span className="eyebrow">Agni Rural Welfare Society</span>
-        <h1 className="page-title"><img src="/assets/logo.png" alt="" aria-hidden="true" />{title}</h1>
-        {intro && <p>{intro}</p>}
-      </Reveal>
-      {children}
-    </section>
-  );
-}
+export { Page } from "./components";
 function Poster({ type, apply = true, applyTo = "/volunteer" }) {
   const mapping = {
     ncc: ["image54.jpg", c.volunteer.nccHeading, c.imageText.ncc],
@@ -789,7 +778,7 @@ export function Membership() {
         <p key={p}>{p}</p>
       ))}
       <Reveal className="membership-image">
-        <img src="/assets/original/image12.png" alt={c.membership.chartTitle} />
+        <img src="/assets/original/image12.png" alt={c.membership.chartTitle} loading="lazy" decoding="async" />
         <div className="sr-only">
           <p>{c.membership.columns.join(", ")}</p>
           {c.membership.rows.map((r, i) => (
@@ -838,7 +827,7 @@ export function Documentation() {
         </div>
       </div>
       <div className="approval-signature">
-        <img src="/assets/original/image68.png" alt={d.signatureAlt} />
+        <img src="/assets/original/image68.png" alt={d.signatureAlt} loading="lazy" decoding="async" />
         <ImageTranscript text={c.imageText.signature} />
       </div>
       <div className="certificate-grid">
@@ -863,7 +852,7 @@ export function Supporters() {
       <div className="supporter-logos">
         {c.supporters.links.map(({ href, ...im }) => (
           <a key={href} href={href} target="_blank" rel="noopener noreferrer">
-            <img {...im} />
+            <img {...im} loading="lazy" decoding="async" />
           </a>
         ))}
       </div>

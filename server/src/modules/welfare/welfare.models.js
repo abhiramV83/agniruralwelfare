@@ -71,6 +71,8 @@ const employeeWelfareContributionSchema = new Schema(
   },
   { timestamps: true, collection: "employeeWelfareContributions" }
 );
+employeeWelfareContributionSchema.index({ createdAt: -1 });
+employeeWelfareContributionSchema.index({ purpose: 1, paymentStatus: 1 });
 
 // 2. UAN Assistance Request Schema
 const uanAssistanceRequestSchema = new Schema(
@@ -111,6 +113,7 @@ const uanAssistanceRequestSchema = new Schema(
   },
   { timestamps: true, collection: "uanAssistanceRequests" }
 );
+uanAssistanceRequestSchema.index({ status: 1, createdAt: -1 });
 
 export const EmployeeWelfareContribution = model(
   "EmployeeWelfareContribution",
