@@ -3369,6 +3369,117 @@ body { font-size: 16px; line-height: 1.7; }
   flex-shrink: 0;
 }
 
+/* Wordmark Branding Text */
+.wordmark-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wordmark-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.wordmark-tagline {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #179b68;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Independent Theme Controls (Separated from Login & Donate) */
+.header-theme-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  background: var(--surface-elevated, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  border-radius: 999px;
+  margin-right: 4px;
+}
+
+.theme-control-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #94a3b8);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+.theme-control-btn svg {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.theme-control-btn:hover:not(.active) {
+  color: var(--text, #f1f5f9);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.theme-btn-light.active {
+  background: #ffffff !important;
+  color: #d97706 !important;
+  border-color: #f59e0b !important;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+}
+
+.theme-btn-light.active svg {
+  color: #d97706 !important;
+  transform: rotate(15deg);
+}
+
+.theme-btn-dark.active {
+  background: #0f172a !important;
+  color: #a5b4fc !important;
+  border-color: #6366f1 !important;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
+}
+
+.theme-btn-dark.active svg {
+  color: #a5b4fc !important;
+  transform: rotate(-10deg);
+}
+
+/* Mobile Quick Theme Button */
+.mobile-header-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated, rgba(255, 255, 255, 0.08));
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.mobile-header-theme-btn:hover {
+  background: var(--surface);
+  border-color: var(--primary);
+  transform: scale(1.05);
+}
+
 /* Adjacent Subtheme Mode Toggle [ ☀ Light | ☾ Dark ] */
 .subtheme-toggle-cluster {
   display: inline-flex;

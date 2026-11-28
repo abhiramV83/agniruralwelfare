@@ -279,9 +279,12 @@ export default function App() {
       <FestiveBanner />
       <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
         <div className="header-inner">
-          <Link className="wordmark" to="/">
-            <img src="/assets/logo.png" alt="" />
-            <span>{c.brand.name}</span>
+          <Link className="wordmark" to="/" aria-label="AGNI Rural Welfare Society">
+            <img src="/assets/logo.png" alt="AGNI Logo" className="wordmark-logo" />
+            <div className="wordmark-text">
+              <span className="wordmark-title">{c.brand.name}</span>
+              <span className="wordmark-tagline">Govt. Regd. No. S/1L/55059</span>
+            </div>
           </Link>
           <nav
             id="primary-nav"
@@ -413,26 +416,28 @@ export default function App() {
             </div>
           </nav>
           <div className="header-actions">
-            <div className="subtheme-toggle-cluster" role="group" aria-label="Theme mode: Light or Dark">
+            <div className="header-theme-controls" role="group" aria-label="Theme mode selection">
               <button
                 type="button"
-                className={`subtheme-btn ${subthemeMode === "light" ? "active" : ""}`}
+                className={`theme-control-btn theme-btn-light ${subthemeMode === "light" ? "active" : ""}`}
                 onClick={() => handleSubthemeChange("light")}
                 aria-pressed={subthemeMode === "light"}
-                title={`Switch to ${currentTheme?.name || "Theme"} Light Mode`}
+                title="Switch to Light Theme"
+                aria-label="Light Theme"
               >
-                <Sun size={13} aria-hidden="true" />
-                <span className="subtheme-label">Light</span>
+                <Sun size={15} aria-hidden="true" />
+                <span>Light</span>
               </button>
               <button
                 type="button"
-                className={`subtheme-btn ${subthemeMode === "dark" ? "active" : ""}`}
+                className={`theme-control-btn theme-btn-dark ${subthemeMode === "dark" ? "active" : ""}`}
                 onClick={() => handleSubthemeChange("dark")}
                 aria-pressed={subthemeMode === "dark"}
-                title={`Switch to ${currentTheme?.name || "Theme"} Dark Mode`}
+                title="Switch to Dark Theme"
+                aria-label="Dark Theme"
               >
-                <Moon size={13} aria-hidden="true" />
-                <span className="subtheme-label">Dark</span>
+                <Moon size={15} aria-hidden="true" />
+                <span>Dark</span>
               </button>
             </div>
             {user ? (
@@ -600,6 +605,15 @@ export default function App() {
             </div>
           </div>
           <div className="header-mobile-right">
+            <button
+              type="button"
+              className="mobile-header-theme-btn"
+              onClick={() => handleSubthemeChange(subthemeMode === "light" ? "dark" : "light")}
+              title={`Switch to ${subthemeMode === "light" ? "Dark" : "Light"} Theme`}
+              aria-label={`Toggle theme: currently ${subthemeMode} mode`}
+            >
+              {subthemeMode === "light" ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+            </button>
             {user ? (
               <Link className="button secondary mobile-header-login" to={user.role === "admin" ? "/admin" : "/member"} aria-label={user.role === "admin" ? "Admin Portal" : "Member Profile"}>
                 {user.role === "admin" ? <AiAdminIcon size={15} aria-hidden="true" /> : <UserCheck size={15} aria-hidden="true" />}
