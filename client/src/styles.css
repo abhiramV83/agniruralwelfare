@@ -3682,29 +3682,29 @@ body { font-size: 16px; line-height: 1.7; }
   border-bottom-color: rgba(255, 255, 255, 0.12);
 }
 .header-inner {
-  max-width: 1440px;
+  max-width: 1560px;
   width: 100%;
   margin: 0 auto;
-  padding: 10px 24px;
-  min-height: 62px;
+  padding: 8px 20px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   transition: padding 0.2s ease, min-height 0.2s ease;
   box-sizing: border-box;
 }
 .is-scrolled .header-inner {
-  padding-block: 7px;
-  min-height: 54px;
+  padding-block: 6px;
+  min-height: 52px;
 }
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: auto;
-  max-width: 270px;
-  font-size: 15px;
+  max-width: 260px;
+  font-size: 14.5px;
   font-weight: 750;
   letter-spacing: -0.015em;
   line-height: 1.2;
@@ -3716,8 +3716,8 @@ body { font-size: 16px; line-height: 1.7; }
   opacity: 0.92;
 }
 .wordmark img {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   flex: none;
   border-radius: 50%;
@@ -3738,24 +3738,25 @@ body { font-size: 16px; line-height: 1.7; }
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: clamp(4px, 0.8vw, 12px);
+  gap: clamp(4px, 0.6vw, 10px);
   flex: 1;
   min-width: 0;
-  margin: 0 10px;
+  margin: 0 8px;
 }
 .site-header nav > a {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  font-size: 13px;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-muted, #94a3b8);
   text-decoration: none;
-  border-radius: 10px;
+  border-radius: 999px;
   line-height: 1;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .site-header nav > a svg {
   flex: none;
@@ -3786,22 +3787,24 @@ body { font-size: 16px; line-height: 1.7; }
 }
 .nav-more {
   position: relative;
-  flex: none;
+  flex-shrink: 0;
 }
 .nav-more summary {
-  min-height: 36px;
+  min-height: 32px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
   color: var(--text-muted, #94a3b8);
   list-style: none;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
   transition: all 0.2s ease;
+  user-select: none;
+  white-space: nowrap;
 }
 .nav-more summary::-webkit-details-marker {
   display: none;
@@ -3830,7 +3833,7 @@ body { font-size: 16px; line-height: 1.7; }
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  z-index: 100;
+  z-index: 1000;
 }
 .more-menu a {
   display: flex;
@@ -3853,14 +3856,15 @@ body { font-size: 16px; line-height: 1.7; }
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-shrink: 0;
 }
 .header-actions .button,
 .mobile-nav-actions .button {
-  min-height: 38px;
-  padding: 7px 15px;
-  font-size: 13px;
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  border-radius: 999px;
 }
 .header-actions .secondary,
 .mobile-nav-actions .secondary {
@@ -3872,7 +3876,7 @@ body { font-size: 16px; line-height: 1.7; }
   display: none;
 }
 
-/* Header Mobile Right Container (Visible on < 1140px viewports) */
+/* Header Mobile Right Container (Visible on < 1180px viewports) */
 .header-mobile-right {
   display: none;
   align-items: center;
@@ -3901,71 +3905,72 @@ body { font-size: 16px; line-height: 1.7; }
   text-transform: uppercase;
 }
 
-/* Independent Theme Controls (Separated from Login & Donate) */
-.header-theme-controls {
+/* Clean, Single-Pill Segmented Control for Light/Dark Mode */
+.theme-mode-segmented-control {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   padding: 3px;
   background: var(--surface-elevated, rgba(255, 255, 255, 0.06));
   border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
   border-radius: 999px;
-  margin-right: 4px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  user-select: none;
 }
 
-.theme-control-btn {
+[data-theme-mode="light"] .theme-mode-segmented-control {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.theme-mode-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 5px 13px;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid transparent;
+  border: none;
   background: transparent;
   color: var(--text-muted, #94a3b8);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   line-height: 1;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
+  box-sizing: border-box;
 }
 
-.theme-control-btn svg {
+.theme-mode-btn svg {
   flex-shrink: 0;
+  width: 13px;
+  height: 13px;
   transition: transform 0.2s ease;
 }
 
-.theme-control-btn:hover:not(.active) {
-  color: var(--text, #f1f5f9);
+.theme-mode-btn:hover:not(.active) {
+  color: var(--text, #ffffff);
   background: rgba(255, 255, 255, 0.08);
 }
 
-.theme-btn-light.active {
-  background: #ffffff !important;
-  color: #d97706 !important;
-  border-color: #f59e0b !important;
+[data-theme-mode="light"] .theme-mode-btn:hover:not(.active) {
+  color: var(--text, #0f172a);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.theme-mode-btn.active {
+  background: var(--primary, #10b981) !important;
+  color: var(--on-primary, #ffffff) !important;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+  box-shadow: 0 2px 8px var(--glow, rgba(16, 185, 129, 0.25));
 }
 
-.theme-btn-light.active svg {
-  color: #d97706 !important;
-  transform: rotate(15deg);
-}
-
-.theme-btn-dark.active {
-  background: #0f172a !important;
-  color: #a5b4fc !important;
-  border-color: #6366f1 !important;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
-}
-
-.theme-btn-dark.active svg {
-  color: #a5b4fc !important;
-  transform: rotate(-10deg);
+.theme-mode-btn.active svg {
+  color: var(--on-primary, #ffffff) !important;
+  transform: scale(1.08);
 }
 
 /* ==========================================================================
@@ -3974,35 +3979,43 @@ body { font-size: 16px; line-height: 1.7; }
 .theme-selector-dropdown-wrapper {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
 }
 
 .theme-selector-toggle-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 4px 11px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 650;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  background: var(--surface-elevated, rgba(255, 255, 255, 0.06));
+  color: var(--text, #ffffff);
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
+  box-sizing: border-box;
 }
 
 .theme-selector-toggle-btn:hover,
 .theme-selector-toggle-btn.active {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--border);
+  background: var(--surface, rgba(255, 255, 255, 0.1));
+  border-color: var(--primary, #10b981);
+}
+
+[data-theme-mode="light"] .theme-selector-toggle-btn {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: var(--text, #0f172a);
 }
 
 [data-theme-mode="light"] .theme-selector-toggle-btn:hover,
 [data-theme-mode="light"] .theme-selector-toggle-btn.active {
-  background: rgba(0, 0, 0, 0.05);
-  border-color: var(--border);
+  background: rgba(0, 0, 0, 0.08);
+  border-color: var(--primary, #10b981);
 }
 
 .theme-palette-icon {
@@ -4011,7 +4024,7 @@ body { font-size: 16px; line-height: 1.7; }
 }
 
 .theme-current-name {
-  max-width: 140px;
+  max-width: 95px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4610,7 +4623,7 @@ label {
 
 /* Buttons guarantee strong contrast */
 .button.primary,
-.button:not(.secondary):not(.donate-action-btn):not(.donate-btn):not(.mobile-header-donate):not(.theme-control-btn):not(.homepage-subtheme-btn) {
+.button:not(.secondary):not(.donate-action-btn):not(.donate-btn):not(.mobile-header-donate):not(.theme-control-btn):not(.theme-mode-btn):not(.homepage-subtheme-btn) {
   background-color: var(--primary) !important;
   color: var(--on-primary) !important;
   border-color: var(--primary) !important;
@@ -4687,13 +4700,14 @@ label {
   background: rgba(255, 255, 255, 0.06);
 }
 .subtheme-btn.active {
-  background: var(--surface, #1e293b);
-  border-color: var(--primary, #10b981);
-  color: var(--primary, #10b981) !important;
+  background: var(--primary, #10b981) !important;
+  border-color: var(--primary, #10b981) !important;
+  color: var(--on-primary, #ffffff) !important;
   font-weight: 700;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18), 0 0 12px var(--glow, rgba(16, 185, 129, 0.2));
 }
 .subtheme-btn.active svg {
+  color: var(--on-primary, #ffffff) !important;
   transform: scale(1.1);
 }
 .mobile-subtheme-cluster {
@@ -5438,67 +5452,76 @@ label {
 .mobile-donate { display:none; }
 .back-top { position:fixed; z-index:25; right:24px; bottom:24px; width:48px; height:48px; border:1px solid var(--line); border-radius:50%; color:var(--accent); background:#101c20eF; opacity:0; pointer-events:none; transform:translateY(8px); transition:.2s; }
 .back-top.visible { opacity:1; pointer-events:auto; transform:none; }
-/* Responsive Desktop Header & Nav Adaptations (1180px - 1419px) */
-@media (min-width: 1180px) and (max-width: 1419px) {
-  .header-inner {
-    padding: 8px 18px;
-    gap: 12px;
-    max-width: 100%;
-  }
-  .wordmark {
-    max-width: 240px;
-    font-size: 14px;
-    gap: 10px;
-  }
-  .wordmark img {
-    width: 34px;
-    height: 34px;
-  }
-  .site-header nav {
-    gap: clamp(5px, 0.9vw, 10px);
-    flex: 1;
-    min-width: 0;
-  }
-  .site-header nav > a {
-    padding: 7px 8px;
-    font-size: 12.5px;
-    gap: 6px;
-  }
-  .site-header nav > a svg {
-    width: 14px;
-    height: 14px;
-  }
-  /* Secondary nav links tuck into More dropdown */
+/* Responsive Desktop Header & Nav Adaptations (< 1520px) */
+@media (max-width: 1519px) {
+  /* Secondary nav links (Jobs, Contact) tuck cleanly into More dropdown */
   .site-header nav > a.nav-link-secondary {
     display: none !important;
   }
   .more-menu .more-link-compact {
     display: inline-flex !important;
   }
-  .header-actions {
-    gap: 8px;
-    flex-shrink: 0;
-  }
-  .subtheme-btn {
-    padding: 5px 9px;
-    font-size: 11.5px;
-  }
-  .login-dropdown-toggle {
-    min-height: 36px !important;
-    padding: 6px 12px !important;
-    font-size: 12.5px !important;
-  }
-  .donate-action-btn {
-    min-height: 38px !important;
-    padding: 7px 16px !important;
-    font-size: 13px !important;
-    font-weight: 800 !important;
+}
+
+@media (min-width: 1520px) {
+  .more-menu .more-link-compact {
+    display: none !important;
   }
 }
 
-@media (min-width: 1420px) {
-  .more-menu .more-link-compact {
-    display: none !important;
+/* Extra breathing room adaptations for 1180px - 1380px viewports */
+@media (min-width: 1180px) and (max-width: 1380px) {
+  .header-inner {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+  .wordmark {
+    max-width: 220px;
+    font-size: 13.5px;
+    gap: 8px;
+  }
+  .wordmark img {
+    width: 32px;
+    height: 32px;
+  }
+  .wordmark-tagline {
+    display: none;
+  }
+  .site-header nav {
+    gap: 4px;
+    margin: 0 4px;
+  }
+  .site-header nav > a {
+    padding: 5px 8px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .site-header nav > a svg {
+    width: 13px;
+    height: 13px;
+  }
+  .header-actions {
+    gap: 6px;
+  }
+  .theme-current-name {
+    display: none;
+  }
+  .theme-selector-toggle-btn {
+    padding: 4px 8px;
+  }
+  .theme-mode-btn {
+    padding: 3px 7px;
+    font-size: 11.5px;
+  }
+  .login-dropdown-toggle {
+    min-height: 34px !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+  }
+  .donate-action-btn {
+    min-height: 34px !important;
+    padding: 5px 12px !important;
+    font-size: 12px !important;
   }
 }
 

@@ -534,121 +534,122 @@ export default function App() {
             </div>
           </nav>
           <div className="header-actions">
-            <div className="header-theme-controls" role="group" aria-label="Theme mode and theme selection">
-              {/* Theme Selector Dropdown */}
-              <div className="theme-selector-dropdown-wrapper" ref={themeDropdownRef}>
-                <button
-                  type="button"
-                  className={`theme-selector-toggle-btn ${themeDropdownOpen ? "active" : ""}`}
-                  onClick={() => setThemeDropdownOpen((v) => !v)}
-                  aria-expanded={themeDropdownOpen}
-                  aria-haspopup="true"
-                  aria-label={`Current Theme: ${currentTheme?.name || "Theme"}. Click to change theme.`}
-                  title="Choose Website Theme"
-                >
-                  <Palette size={14} className="theme-palette-icon" aria-hidden="true" />
-                  <span className="theme-current-name">{currentTheme?.name || "Theme"}</span>
-                  <span className={`theme-category-pill ${currentTheme?.category === "ai" ? "badge-ai" : "badge-normal"}`}>
-                    {currentTheme?.category === "ai" ? "AI" : "Normal"}
-                  </span>
-                  <ChevronDown size={12} className={`theme-caret ${themeDropdownOpen ? "rotate" : ""}`} aria-hidden="true" />
-                </button>
-                {themeDropdownOpen && (
-                  <div className="theme-selector-menu" role="menu">
-                    <div className="theme-menu-header">
-                      <span className="theme-menu-title">Select Website Theme</span>
-                      <span className="theme-menu-count">{THEMES.length} Themes</span>
-                    </div>
-
-                    <div className="theme-group-label">AI Themes ({THEMES.filter(t => t.category === "ai").length})</div>
-                    <div className="theme-options-grid">
-                      {THEMES.filter((t) => t.category === "ai").map((theme) => {
-                        const isSelected = currentTheme?.id === theme.id;
-                        return (
-                          <button
-                            key={theme.id}
-                            type="button"
-                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
-                            onClick={() => handleThemeSelect(theme.id)}
-                            role="menuitem"
-                            title={theme.tagline}
-                          >
-                            <span
-                              className="theme-swatch-pip"
-                              style={{
-                                background: Array.isArray(theme.swatch)
-                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
-                                  : theme.accentColor
-                              }}
-                              aria-hidden="true"
-                            />
-                            <div className="theme-option-text">
-                              <span className="theme-option-name">{theme.name}</span>
-                              <span className="theme-option-tagline">{theme.tagline}</span>
-                            </div>
-                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="theme-group-label" style={{ marginTop: "10px" }}>
-                      Normal Themes ({THEMES.filter(t => t.category === "normal").length})
-                    </div>
-                    <div className="theme-options-grid">
-                      {THEMES.filter((t) => t.category === "normal").map((theme) => {
-                        const isSelected = currentTheme?.id === theme.id;
-                        return (
-                          <button
-                            key={theme.id}
-                            type="button"
-                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
-                            onClick={() => handleThemeSelect(theme.id)}
-                            role="menuitem"
-                            title={theme.tagline}
-                          >
-                            <span
-                              className="theme-swatch-pip"
-                              style={{
-                                background: Array.isArray(theme.swatch)
-                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
-                                  : theme.accentColor
-                              }}
-                              aria-hidden="true"
-                            />
-                            <div className="theme-option-text">
-                              <span className="theme-option-name">{theme.name}</span>
-                              <span className="theme-option-tagline">{theme.tagline}</span>
-                            </div>
-                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
+            {/* Theme Selector Dropdown */}
+            <div className="theme-selector-dropdown-wrapper" ref={themeDropdownRef}>
               <button
                 type="button"
-                className={`theme-control-btn theme-btn-light ${subthemeMode === "light" ? "active" : ""}`}
+                className={`theme-selector-toggle-btn ${themeDropdownOpen ? "active" : ""}`}
+                onClick={() => setThemeDropdownOpen((v) => !v)}
+                aria-expanded={themeDropdownOpen}
+                aria-haspopup="true"
+                aria-label={`Current Theme: ${currentTheme?.name || "Theme"}. Click to change theme.`}
+                title="Choose Website Theme"
+              >
+                <Palette size={14} className="theme-palette-icon" aria-hidden="true" />
+                <span className="theme-current-name">{currentTheme?.name || "Theme"}</span>
+                <span className={`theme-category-pill ${currentTheme?.category === "ai" ? "badge-ai" : "badge-normal"}`}>
+                  {currentTheme?.category === "ai" ? "AI" : "Normal"}
+                </span>
+                <ChevronDown size={12} className={`theme-caret ${themeDropdownOpen ? "rotate" : ""}`} aria-hidden="true" />
+              </button>
+              {themeDropdownOpen && (
+                <div className="theme-selector-menu" role="menu">
+                  <div className="theme-menu-header">
+                    <span className="theme-menu-title">Select Website Theme</span>
+                    <span className="theme-menu-count">{THEMES.length} Themes</span>
+                  </div>
+
+                  <div className="theme-group-label">AI Themes ({THEMES.filter(t => t.category === "ai").length})</div>
+                  <div className="theme-options-grid">
+                    {THEMES.filter((t) => t.category === "ai").map((theme) => {
+                      const isSelected = currentTheme?.id === theme.id;
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          className={`theme-option-item ${isSelected ? "selected" : ""}`}
+                          onClick={() => handleThemeSelect(theme.id)}
+                          role="menuitem"
+                          title={theme.tagline}
+                        >
+                          <span
+                            className="theme-swatch-pip"
+                            style={{
+                              background: Array.isArray(theme.swatch)
+                                ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
+                                : theme.accentColor
+                            }}
+                            aria-hidden="true"
+                          />
+                          <div className="theme-option-text">
+                            <span className="theme-option-name">{theme.name}</span>
+                            <span className="theme-option-tagline">{theme.tagline}</span>
+                          </div>
+                          {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="theme-group-label" style={{ marginTop: "10px" }}>
+                    Normal Themes ({THEMES.filter(t => t.category === "normal").length})
+                  </div>
+                  <div className="theme-options-grid">
+                    {THEMES.filter((t) => t.category === "normal").map((theme) => {
+                      const isSelected = currentTheme?.id === theme.id;
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          className={`theme-option-item ${isSelected ? "selected" : ""}`}
+                          onClick={() => handleThemeSelect(theme.id)}
+                          role="menuitem"
+                          title={theme.tagline}
+                        >
+                          <span
+                            className="theme-swatch-pip"
+                            style={{
+                              background: Array.isArray(theme.swatch)
+                                ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
+                                : theme.accentColor
+                            }}
+                            aria-hidden="true"
+                          />
+                          <div className="theme-option-text">
+                            <span className="theme-option-name">{theme.name}</span>
+                            <span className="theme-option-tagline">{theme.tagline}</span>
+                          </div>
+                          {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Light / Dark Segmented Control (One clean outer container, two buttons) */}
+            <div className="theme-mode-segmented-control" role="group" aria-label="Theme mode: Light or Dark">
+              <button
+                type="button"
+                className={`theme-mode-btn mode-light ${subthemeMode === "light" ? "active" : ""}`}
                 onClick={() => handleSubthemeChange("light")}
                 aria-pressed={subthemeMode === "light"}
                 title="Switch to Light Theme"
                 aria-label="Light Theme"
               >
-                <Sun size={15} aria-hidden="true" />
+                <Sun size={14} aria-hidden="true" />
                 <span>Light</span>
               </button>
               <button
                 type="button"
-                className={`theme-control-btn theme-btn-dark ${subthemeMode === "dark" ? "active" : ""}`}
+                className={`theme-mode-btn mode-dark ${subthemeMode === "dark" ? "active" : ""}`}
                 onClick={() => handleSubthemeChange("dark")}
                 aria-pressed={subthemeMode === "dark"}
                 title="Switch to Dark Theme"
                 aria-label="Dark Theme"
               >
-                <Moon size={15} aria-hidden="true" />
+                <Moon size={14} aria-hidden="true" />
                 <span>Dark</span>
               </button>
             </div>
