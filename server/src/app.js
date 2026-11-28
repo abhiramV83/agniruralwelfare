@@ -1,5 +1,6 @@
 import express from "express";
 import zlib from "node:zlib";
+import { randomBytes } from "node:crypto";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -9,7 +10,7 @@ import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import QRCode from "qrcode";
 import { sendIdCard, generateIdCardPdf, resolveFullAddress } from "./id-card.js";
-import { sendAcceptanceEmail, sendRejectionEmail, isSmtpConfigured } from "./email.js";
+import { sendAcceptanceEmail, sendRejectionEmail, sendPasswordResetEmail, isSmtpConfigured } from "./email.js";
 import { getNextRegistrationId } from "./registration-id.js";
 import { registerAccount, submitRegistrationApplication } from "./modules/registration/registration.controller.js";
 import { answerNgoInquiry, getApplicationAiInsights, draftContentForAdmin } from "./ai-service.js";
@@ -26,7 +27,7 @@ import {
 
 import { stringify } from "csv-stringify/sync";
 import { ZodError } from "zod";
-import { User, Session, Cadet, Internship, RegistrationApplication, Pledge, Gallery, SiteContent, ContactMessage } from "./models.js";
+import { User, Session, PasswordReset, Cadet, Internship, RegistrationApplication, Pledge, Gallery, SiteContent, ContactMessage } from "./models.js";
 import {
   authMiddleware,
   adminOnly,
@@ -37,6 +38,8 @@ import {
 } from "./auth.js";
 import {
   loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   cadetSchema,
   internshipSchema,
   pledgeSchema,
@@ -383,6 +386,160 @@ export function createApp(cfg) {
       res.status(204).end();
     }),
   );
+
+  // Dedicated rate limiter for forgot password requests (prevents abuse)
+  const forgotPasswordLimit = rateLimit({
+    windowMs: 15 * 60000,
+    limit: 10,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { message: "Too many password reset requests. Please try again after 15 minutes." },
+  });
+
+  app.post(
+    "/api/auth/forgot-password",
+    forgotPasswordLimit,
+    wrap(async (req, res) => {
+      const data = forgotPasswordSchema.parse(req.body);
+      const email = data.email.toLowerCase();
+
+      // Look up user by registered email
+      const user = await User.findOne({ email });
+
+      // Always return generic response to prevent email enumeration attacks
+      const genericResponse = {
+        success: true,
+        message: "If an account exists with this email address, password reset instructions have been sent.",
+      };
+
+      if (!user) {
+        return res.json(genericResponse);
+      }
+
+      // Invalidate any existing unused reset tokens for this user
+      await PasswordReset.updateMany(
+        { userId: user._id, used: false },
+        { used: true, usedAt: new Date() }
+      );
+
+      // Generate cryptographically secure random 32-byte token (64 hex characters)
+      const rawToken = randomBytes(32).toString("hex");
+      const tokenHash = hashToken(rawToken);
+      const expiresInMinutes = 20;
+      const expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000);
+
+      // Store hashed token in database (raw token is never stored in DB)
+      await PasswordReset.create({
+        userId: user._id,
+        email: user.email,
+        tokenHash,
+        expiresAt,
+        used: false,
+        ip: req.ip || "",
+        userAgent: (req.headers["user-agent"] || "").slice(0, 300),
+      });
+
+      // Construct reset URL using configured trusted frontend URL
+      const frontendUrl = (process.env.FRONTEND_URL || cfg.origin || "http://localhost:5173").replace(/\/$/, "");
+      const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}`;
+
+      // Dispatch password reset email
+      try {
+        await sendPasswordResetEmail({
+          to: user.email,
+          name: user.fullName || user.username || "Member",
+          resetUrl,
+          expiresInMinutes,
+        });
+      } catch (err) {
+        console.error("[AUTH] Failed to send password reset email:", err.message);
+      }
+
+      res.json(genericResponse);
+    }),
+  );
+
+  app.get(
+    "/api/auth/verify-reset-token/:token",
+    wrap(async (req, res) => {
+      const { token } = req.params;
+      if (!token || typeof token !== "string" || token.length < 32 || token.length > 128) {
+        return res.status(400).json({ valid: false, message: "Invalid password reset token format." });
+      }
+
+      const tokenHash = hashToken(token.trim());
+      const resetDoc = await PasswordReset.findOne({
+        tokenHash,
+        used: false,
+        expiresAt: { $gt: new Date() },
+      });
+
+      if (!resetDoc) {
+        return res.status(400).json({
+          valid: false,
+          message: "This password reset link is invalid, expired, or has already been used.",
+        });
+      }
+
+      res.json({ valid: true });
+    }),
+  );
+
+  app.post(
+    "/api/auth/reset-password",
+    authLimit,
+    wrap(async (req, res) => {
+      const data = resetPasswordSchema.parse(req.body);
+      const tokenHash = hashToken(data.token.trim());
+
+      const resetDoc = await PasswordReset.findOne({
+        tokenHash,
+        used: false,
+        expiresAt: { $gt: new Date() },
+      });
+
+      if (!resetDoc) {
+        return res.status(400).json({
+          success: false,
+          message: "This password reset link is invalid, expired, or has already been used. Please request a new link.",
+        });
+      }
+
+      const user = await User.findById(resetDoc.userId);
+      if (!user) {
+        return res.status(400).json({
+          success: false,
+          message: "The account associated with this reset link no longer exists.",
+        });
+      }
+
+      // Hash the new password with bcrypt (12 rounds)
+      const passwordHash = await bcrypt.hash(data.password, 12);
+      user.passwordHash = passwordHash;
+      await user.save();
+
+      // Mark this token as used
+      resetDoc.used = true;
+      resetDoc.usedAt = new Date();
+      await resetDoc.save();
+
+      // Invalidate all remaining reset tokens for this user
+      await PasswordReset.updateMany(
+        { userId: user._id, used: false },
+        { used: true, usedAt: new Date() }
+      );
+
+      // Invalidate existing sessions
+      await Session.deleteMany({ user: user._id });
+      clearSessionCookie(res, cfg);
+
+      res.json({
+        success: true,
+        message: "Your password has been successfully reset. You may now log in with your new password.",
+      });
+    }),
+  );
+
   app.get("/api/auth/me", auth, (req, res) =>
     res.json({ user: publicUser(req.user) }),
   );

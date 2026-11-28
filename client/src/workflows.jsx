@@ -496,11 +496,18 @@ export function AuthPage({ initialTab = "Login" }) {
                 </Action>
               )}
             </div>
-            {tab === "Login" && (
-              <label className="checkbox-line">
-                <input type="checkbox" {...form.register("remember")} />
-                {c.auth.remember}
-              </label>
+            {(tab === "Login" || tab === "Admin") && (
+              <div className="login-options-row">
+                {tab === "Login" ? (
+                  <label className="checkbox-line">
+                    <input type="checkbox" {...form.register("remember")} />
+                    <span>{c.auth.remember}</span>
+                  </label>
+                ) : <span />}
+                <Link to="/forgot-password" className="forgot-password-link">
+                  Forgot Password?
+                </Link>
+              </div>
             )}
             {tab === "Register" && registerStep === 2 && (
               <>

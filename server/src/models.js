@@ -98,6 +98,22 @@ export const Session = model(
     { timestamps: true, collection: "sessions" },
   ),
 );
+export const PasswordReset = model(
+  "PasswordReset",
+  new Schema(
+    {
+      userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+      email: text(true, 254),
+      tokenHash: { type: String, required: true, unique: true },
+      expiresAt: { type: Date, required: true, index: { expires: 0 } },
+      used: { type: Boolean, default: false },
+      usedAt: { type: Date, default: null },
+      ip: text(false, 64),
+      userAgent: text(false, 300),
+    },
+    { timestamps: true, collection: "password_resets" },
+  ),
+);
 const applicationBase = {
   registrationId: {
     type: String,

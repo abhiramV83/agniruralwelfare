@@ -134,3 +134,21 @@ export const pledgeSchema = z
     amount: z.coerce.number().finite().min(1).max(1000000),
   })
   .strict();
+
+export const forgotPasswordSchema = z
+  .object({
+    email,
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().trim().min(32, "Invalid reset token").max(128, "Invalid reset token"),
+    password,
+    confirmPassword: z.string({ required_error: "Please confirm your new password." }),
+  })
+  .strict()
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });

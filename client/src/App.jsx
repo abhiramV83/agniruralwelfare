@@ -25,6 +25,8 @@ const JobsPage = React.lazy(() => import("./pages/JobsPage"));
 const EmployeeRegistrationForm = React.lazy(() => import("./features/registration/EmployeeRegistrationForm"));
 
 const AuthPage = React.lazy(() => import("./workflows").then((m) => ({ default: m.AuthPage })));
+const ForgotPasswordPage = React.lazy(() => import("./features/auth/PasswordResetPages").then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = React.lazy(() => import("./features/auth/PasswordResetPages").then((m) => ({ default: m.ResetPasswordPage })));
 const Donate = React.lazy(() => import("./workflows").then((m) => ({ default: m.Donate })));
 const EmployeeWelfarePage = React.lazy(() => import("./features/welfare/EmployeeWelfarePage").then((m) => ({ default: m.EmployeeWelfarePage })));
 const InternshipForm = React.lazy(() => import("./workflows").then((m) => ({ default: m.InternshipForm })));
@@ -195,7 +197,7 @@ export default function App() {
   const [scrolled, setScrolled] = useState(false);
   const [sectionFocus, setSectionFocus] = useState(location.pathname);
   const [footerVisible, setFooterVisible] = useState(false);
-  const mobileDonateHidden = footerVisible || location.pathname.startsWith("/epfo") || ["/donate", "/epfo-donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship"].includes(location.pathname);
+  const mobileDonateHidden = footerVisible || location.pathname.startsWith("/epfo") || ["/donate", "/epfo-donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship", "/forgot-password", "/reset-password"].includes(location.pathname);
   useEffect(() => {
     let live = true;
     try {
@@ -882,6 +884,8 @@ export default function App() {
               <Route path="/epfo/*" element={<Protected admin><EpfoModule /></Protected>} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/login" element={<AuthPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route
                 path="/register"
                 element={<AuthPage initialTab="Register" />}

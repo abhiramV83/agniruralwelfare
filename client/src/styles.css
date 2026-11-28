@@ -13476,6 +13476,410 @@ nav a, .more-menu a, .header-actions .button, .mobile-nav-actions .button {
   }
 }
 
+/* ==========================================================================
+   PASSWORD RESET & FORGOT PASSWORD WORKFLOW
+   ========================================================================== */
+
+.login-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+
+.login-options-row .checkbox-line {
+  margin-top: 0;
+}
+
+.forgot-password-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, #14b8a6);
+  text-decoration: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.forgot-password-link:hover {
+  text-decoration: underline;
+  opacity: 0.85;
+}
+
+[data-theme="light"] .forgot-password-link,
+[data-theme-mode="light"] .forgot-password-link {
+  color: #0a5c53;
+}
+
+.password-reset-flow {
+  min-height: calc(100vh - 120px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.password-reset-card {
+  width: min(100%, 480px);
+  margin: auto;
+  padding: 36px 32px;
+  position: relative;
+}
+
+.reset-status-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 4px;
+}
+
+.status-icon-bubble {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.status-icon-bubble.success-bubble {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.status-icon-bubble.error-bubble {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.status-icon-spin {
+  color: var(--accent, #14b8a6);
+  margin-bottom: 20px;
+}
+
+.reset-status-box h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--text, #f8fafc);
+}
+
+[data-theme="light"] .reset-status-box h2,
+[data-theme-mode="light"] .reset-status-box h2 {
+  color: #0f172a;
+}
+
+.status-desc {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted, #94a3b8);
+  margin-bottom: 20px;
+  max-width: 400px;
+}
+
+[data-theme="light"] .status-desc,
+[data-theme-mode="light"] .status-desc {
+  color: #475569;
+}
+
+.status-info-callout {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #f59e0b;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 24px;
+  width: 100%;
+}
+
+[data-theme="light"] .status-info-callout,
+[data-theme-mode="light"] .status-info-callout {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+.status-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.status-actions .button {
+  min-width: 150px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.reset-form-container {
+  width: 100%;
+}
+
+.form-header-area {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.reset-badge-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 184, 166, 0.15);
+  color: var(--accent, #14b8a6);
+  border: 1px solid rgba(20, 184, 166, 0.3);
+  margin-bottom: 14px;
+}
+
+[data-theme="light"] .reset-badge-icon,
+[data-theme-mode="light"] .reset-badge-icon {
+  background: rgba(10, 92, 83, 0.1);
+  color: #0a5c53;
+  border-color: rgba(10, 92, 83, 0.25);
+}
+
+.form-header-area h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--text, #f8fafc);
+}
+
+[data-theme="light"] .form-header-area h2,
+[data-theme-mode="light"] .form-header-area h2 {
+  color: #0f172a;
+}
+
+.form-header-area p.muted {
+  font-size: 13.5px;
+  color: var(--muted, #94a3b8);
+  line-height: 1.5;
+}
+
+.field-error-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #ef4444;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  margin-bottom: 20px;
+}
+
+[data-theme="light"] .field-error-alert,
+[data-theme-mode="light"] .field-error-alert {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.form-field-group {
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.form-field-group label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 7px;
+  color: var(--text, #e2e8f0);
+}
+
+[data-theme="light"] .form-field-group label,
+[data-theme-mode="light"] .form-field-group label {
+  color: #334155;
+}
+
+.input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.input-with-icon .input-prefix-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--muted, #94a3b8);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.input-with-icon input {
+  width: 100%;
+  padding-left: 44px !important;
+  padding-right: 44px !important;
+  height: 46px;
+  border-radius: 10px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  color: var(--muted, #94a3b8);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: color 0.15s ease, background 0.15s ease;
+  z-index: 2;
+}
+
+.password-toggle-btn:hover {
+  color: var(--text, #f8fafc);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] .password-toggle-btn:hover,
+[data-theme-mode="light"] .password-toggle-btn:hover {
+  color: #0f172a;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+/* Password Strength Widget */
+.password-strength-widget {
+  margin-top: 10px;
+  margin-bottom: 14px;
+}
+
+.strength-meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+  color: var(--muted, #94a3b8);
+}
+
+.strength-meter-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+[data-theme="light"] .strength-meter-track,
+[data-theme-mode="light"] .strength-meter-track {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.strength-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s ease;
+}
+
+/* Password Requirements List */
+.password-requirements-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.password-requirements-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  transition: color 0.2s ease;
+}
+
+.password-requirements-list li.met {
+  color: #10b981;
+  font-weight: 500;
+}
+
+.password-requirements-list li.unmet {
+  color: var(--muted, #94a3b8);
+  opacity: 0.85;
+}
+
+[data-theme="light"] .password-requirements-list li.unmet,
+[data-theme-mode="light"] .password-requirements-list li.unmet {
+  color: #64748b;
+}
+
+.match-feedback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  margin-top: 8px;
+}
+
+.match-feedback.match-ok {
+  color: #10b981;
+  font-weight: 500;
+}
+
+.match-feedback.match-fail {
+  color: #ef4444;
+  font-weight: 500;
+}
+
+.reset-submit-btn {
+  width: 100%;
+  height: 46px;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+}
+
+.auth-back-link {
+  text-align: center;
+  margin-top: 18px;
+}
+
+.back-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted, #94a3b8);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.back-link-btn:hover {
+  color: var(--accent, #14b8a6);
+}
+
+[data-theme="light"] .back-link-btn:hover,
+[data-theme-mode="light"] .back-link-btn:hover {
+  color: #0a5c53;
+}
+
+
 
 
 
