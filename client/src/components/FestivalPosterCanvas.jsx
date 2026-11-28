@@ -201,6 +201,42 @@ export function drawFestivalPoster(canvas, festival) {
     ctx.beginPath();
     ctx.arc(0, 1, 9, 0, Math.PI * 2);
     ctx.stroke();
+  } else if (motif === "chakra") {
+    // Ashoka Chakra motif with crisp white backing disc & 24 navy spokes
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#bfdbfe";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Concentric navy rims
+    ctx.strokeStyle = "#000080";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 36, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 24 Authentic Indian Ashoka Chakra Spokes
+    ctx.lineWidth = 1.5;
+    for (let s = 0; s < 24; s++) {
+      const spAngle = (s * Math.PI) / 12;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(spAngle) * 36, Math.sin(spAngle) * 36);
+      ctx.stroke();
+    }
+
+    // Central hub
+    ctx.fillStyle = "#000080";
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     // Universal Radiant Star
     ctx.fillStyle = accent;

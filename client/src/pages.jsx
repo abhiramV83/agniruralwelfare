@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ChevronLeft,
@@ -26,7 +26,13 @@ import {
   Send,
   Star,
   MessageSquare,
+  Sun,
+  Moon,
+  Palette,
+  ChevronDown,
+  Check,
 } from "lucide-react";
+import { THEMES, getCurrentTheme, getCurrentSubthemeMode, setSubthemeMode, setTheme } from "./theme-manager";
 import {
   copy as c,
   Reveal,
@@ -57,6 +63,180 @@ export function Welcome({ className = "" }) {
     </div>
   );
 }
+export function HomepageThemeControlBar() {
+  const [currentTheme, setCurrentTheme] = useState(() => getCurrentTheme());
+  const [subthemeMode, setSubthemeModeState] = useState(() => getCurrentSubthemeMode(currentTheme?.mode));
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleThemeEvent = (e) => {
+      if (e.detail?.theme) setCurrentTheme(e.detail.theme);
+      if (e.detail?.mode) setSubthemeModeState(e.detail.mode);
+    };
+    window.addEventListener("agni-theme-changed", handleThemeEvent);
+    return () => window.removeEventListener("agni-theme-changed", handleThemeEvent);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === "Escape") setIsOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen]);
+
+  const handleSubthemeClick = (mode) => {
+    const clean = setSubthemeMode(mode);
+    setSubthemeModeState(clean);
+  };
+
+  const handleThemePick = (themeId) => {
+    const res = setTheme(themeId, subthemeMode);
+    if (res) {
+      setCurrentTheme(res.theme);
+      setSubthemeModeState(res.mode);
+    }
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="homepage-theme-bar-container container">
+      <div className="homepage-theme-bar" role="region" aria-label="Global theme and light/dark controls">
+        <div className="theme-bar-left">
+          <span className="theme-bar-badge">
+            <Sparkles size={14} className="theme-bar-icon" aria-hidden="true" />
+            <span className="theme-bar-title">Active Experience</span>
+          </span>
+          <div className="theme-bar-selector-wrap" ref={dropdownRef}>
+            <button
+              type="button"
+              className={`homepage-theme-dropdown-btn ${isOpen ? "active" : ""}`}
+              onClick={() => setIsOpen(!isOpen)}
+              aria-expanded={isOpen}
+              aria-label={`Select theme: currently ${currentTheme.name}`}
+            >
+              <span
+                className="theme-swatch-circle"
+                style={{
+                  background: Array.isArray(currentTheme.swatch)
+                    ? `linear-gradient(135deg, ${currentTheme.swatch.join(", ")})`
+                    : currentTheme.accentColor
+                }}
+                aria-hidden="true"
+              />
+              <span className="theme-current-title">{currentTheme.name}</span>
+              <span className={`theme-pill ${currentTheme.category === "ai" ? "ai-pill" : "normal-pill"}`}>
+                {currentTheme.category === "ai" ? "AI Theme" : "Normal"}
+              </span>
+              <ChevronDown size={13} className={`theme-dropdown-caret ${isOpen ? "rotate" : ""}`} aria-hidden="true" />
+            </button>
+            {isOpen && (
+              <div className="homepage-theme-dropdown-menu" role="menu">
+                <div className="homepage-menu-header">
+                  <strong>Select from 15 Authentic Themes</strong>
+                  <span>7 New AI Themes · 4 Base AI · 4 Classic Normal</span>
+                </div>
+                <div className="homepage-menu-grid">
+                  <div className="menu-group-header">Advanced AI Themes ({THEMES.filter((t) => t.category === "ai").length})</div>
+                  {THEMES.filter((t) => t.category === "ai").map((t) => {
+                    const isSelected = currentTheme.id === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`homepage-menu-item ${isSelected ? "selected" : ""}`}
+                        onClick={() => handleThemePick(t.id)}
+                        role="menuitem"
+                      >
+                        <span
+                          className="menu-swatch"
+                          style={{
+                            background: Array.isArray(t.swatch)
+                              ? `linear-gradient(135deg, ${t.swatch.join(", ")})`
+                              : t.accentColor
+                          }}
+                          aria-hidden="true"
+                        />
+                        <div className="menu-item-info">
+                          <span className="menu-item-name">{t.name}</span>
+                          <span className="menu-item-tagline">{t.tagline}</span>
+                        </div>
+                        {isSelected && <Check size={14} className="menu-check-icon" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                  <div className="menu-group-header" style={{ marginTop: "8px" }}>Normal Themes ({THEMES.filter((t) => t.category === "normal").length})</div>
+                  {THEMES.filter((t) => t.category === "normal").map((t) => {
+                    const isSelected = currentTheme.id === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`homepage-menu-item ${isSelected ? "selected" : ""}`}
+                        onClick={() => handleThemePick(t.id)}
+                        role="menuitem"
+                      >
+                        <span
+                          className="menu-swatch"
+                          style={{
+                            background: Array.isArray(t.swatch)
+                              ? `linear-gradient(135deg, ${t.swatch.join(", ")})`
+                              : t.accentColor
+                          }}
+                          aria-hidden="true"
+                        />
+                        <div className="menu-item-info">
+                          <span className="menu-item-name">{t.name}</span>
+                          <span className="menu-item-tagline">{t.tagline}</span>
+                        </div>
+                        {isSelected && <Check size={14} className="menu-check-icon" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="homepage-subtheme-actions" role="group" aria-label="Global Light or Dark Mode">
+          <button
+            type="button"
+            className={`homepage-subtheme-btn btn-light ${subthemeMode === "light" ? "active" : ""}`}
+            onClick={() => handleSubthemeClick("light")}
+            aria-pressed={subthemeMode === "light"}
+            title={`Switch to ${currentTheme.name} Light Mode`}
+          >
+            <Sun size={15} aria-hidden="true" />
+            <span>Light</span>
+          </button>
+          <button
+            type="button"
+            className={`homepage-subtheme-btn btn-dark ${subthemeMode === "dark" ? "active" : ""}`}
+            onClick={() => handleSubthemeClick("dark")}
+            aria-pressed={subthemeMode === "dark"}
+            title={`Switch to ${currentTheme.name} Dark Mode`}
+          >
+            <Moon size={15} aria-hidden="true" />
+            <span>Dark</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export { Page } from "./components";
 function Poster({ type, apply = true, applyTo = "/volunteer" }) {
   const mapping = {
@@ -146,7 +326,7 @@ export function Home() {
           </a>
         </section>
       </div>
-      <Welcome />
+      <HomepageThemeControlBar />
       <section id="support" data-scroll-nav="/gallery" className="container split support-section">
         <Reveal className="support-copy">
           <span className="eyebrow">Community support</span>

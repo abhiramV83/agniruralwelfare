@@ -7,7 +7,7 @@ import {
   useLocation,
   Navigate,
 } from "react-router-dom";
-import { Menu, X, ArrowUpRight, ChevronDown, Heart, Sun, Moon, House, Building2, Landmark, Images, Users, UsersRound, BriefcaseBusiness, MessageSquare, FileText, HandHeart, HandHelping, LogIn, UserPlus, ShieldCheck, UserCheck, Shield, Activity, Droplets, HeartHandshake, Sprout, Lock, Scale, Sparkles } from "lucide-react";
+import { Menu, X, ArrowUpRight, ChevronDown, Heart, Sun, Moon, House, Building2, Landmark, Images, Users, UsersRound, BriefcaseBusiness, MessageSquare, FileText, HandHeart, HandHelping, LogIn, UserPlus, ShieldCheck, UserCheck, Shield, Activity, Droplets, HeartHandshake, Sprout, Lock, Scale, Sparkles, Palette, Check } from "lucide-react";
 import { AiLoginIcon, AiRegisterIcon, AiAdminIcon, AdvancedAiLogo } from "./AiIcons";
 import { copy as c, Action, replaceSiteCopy } from "./components";
 import { subscribeSession, refreshSession, api, setSession } from "./api";
@@ -36,8 +36,7 @@ const EpfoModule = React.lazy(() => import("./EpfoModule").then((m) => ({ defaul
 import { AuthContext, useAuth } from "./auth-context";
 import { ToastProvider } from "./toast-context";
 import { AiNgoAssistant } from "./components/AiNgoAssistant";
-import { getCurrentTheme, applyThemeToDOM, getCurrentSubthemeMode, setSubthemeMode } from "./theme-manager";
-import { TopGreetingBanner } from "./time-greeting";
+import { THEMES, getCurrentTheme, applyThemeToDOM, getCurrentSubthemeMode, setSubthemeMode, setTheme } from "./theme-manager";
 import { FestiveBanner } from "./components/FestivalDecorations";
 import { SeasonalThemeProvider } from "./themes";
 import "./content/seasonal-festive.css";
@@ -105,21 +104,45 @@ export default function App() {
     [menu, setMenu] = useState(false),
     [loginDropdownOpen, setLoginDropdownOpen] = useState(false),
     [donateDropdownOpen, setDonateDropdownOpen] = useState(false),
+    [themeDropdownOpen, setThemeDropdownOpen] = useState(false),
+    [mobileThemeDropdownOpen, setMobileThemeDropdownOpen] = useState(false),
     [currentTheme, setCurrentTheme] = useState(() => getCurrentTheme()),
     [subthemeMode, setSubthemeModeState] = useState(() => getCurrentSubthemeMode(currentTheme?.mode)),
     [, setContentVersion] = useState(0);
   const location = useLocation();
   const loginDropdownRef = React.useRef(null);
   const donateDropdownRef = React.useRef(null);
+  const themeDropdownRef = React.useRef(null);
+  const mobileThemeDropdownRef = React.useRef(null);
 
   const handleSubthemeChange = (mode) => {
     const nextMode = setSubthemeMode(mode);
     setSubthemeModeState(nextMode);
   };
 
-  // Close Login & Donate dropdowns on outside click, Escape key, or route navigation
+  const handleThemeSelect = (themeId) => {
+    const res = setTheme(themeId, subthemeMode);
+    if (res) {
+      setCurrentTheme(res.theme);
+      setSubthemeModeState(res.mode);
+    }
+    setThemeDropdownOpen(false);
+    setMobileThemeDropdownOpen(false);
+  };
+
+  // Synchronize state when theme is changed from Homepage or any other component
   useEffect(() => {
-    if (!loginDropdownOpen && !donateDropdownOpen) return;
+    const handleThemeEvent = (e) => {
+      if (e.detail?.theme) setCurrentTheme(e.detail.theme);
+      if (e.detail?.mode) setSubthemeModeState(e.detail.mode);
+    };
+    window.addEventListener("agni-theme-changed", handleThemeEvent);
+    return () => window.removeEventListener("agni-theme-changed", handleThemeEvent);
+  }, []);
+
+  // Close Login, Donate & Theme dropdowns on outside click, Escape key, or route navigation
+  useEffect(() => {
+    if (!loginDropdownOpen && !donateDropdownOpen && !themeDropdownOpen && !mobileThemeDropdownOpen) return;
     const handleOutsideClick = (e) => {
       if (loginDropdownRef.current && !loginDropdownRef.current.contains(e.target)) {
         setLoginDropdownOpen(false);
@@ -127,11 +150,19 @@ export default function App() {
       if (donateDropdownRef.current && !donateDropdownRef.current.contains(e.target)) {
         setDonateDropdownOpen(false);
       }
+      if (themeDropdownRef.current && !themeDropdownRef.current.contains(e.target)) {
+        setThemeDropdownOpen(false);
+      }
+      if (mobileThemeDropdownRef.current && !mobileThemeDropdownRef.current.contains(e.target)) {
+        setMobileThemeDropdownOpen(false);
+      }
     };
     const handleEscape = (e) => {
       if (e.key === "Escape") {
         setLoginDropdownOpen(false);
         setDonateDropdownOpen(false);
+        setThemeDropdownOpen(false);
+        setMobileThemeDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
@@ -140,11 +171,13 @@ export default function App() {
       document.removeEventListener("mousedown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [loginDropdownOpen, donateDropdownOpen]);
+  }, [loginDropdownOpen, donateDropdownOpen, themeDropdownOpen, mobileThemeDropdownOpen]);
 
   useEffect(() => {
     setLoginDropdownOpen(false);
     setDonateDropdownOpen(false);
+    setThemeDropdownOpen(false);
+    setMobileThemeDropdownOpen(false);
   }, [location.pathname]);
   const primaryLinks = [
     { label: "Home", to: "/" },
@@ -275,7 +308,6 @@ export default function App() {
         {c.demo.skipContent}
       </a>
       <div className="ambient" aria-hidden="true" />
-      <TopGreetingBanner />
       <FestiveBanner />
       <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
         <div className="header-inner">
@@ -354,6 +386,92 @@ export default function App() {
               </div>
             </details>
             <div className="mobile-nav-actions">
+              <div className="mobile-theme-selector-wrap" ref={mobileThemeDropdownRef}>
+                <button
+                  type="button"
+                  className="mobile-theme-selector-btn"
+                  onClick={() => setMobileThemeDropdownOpen(!mobileThemeDropdownOpen)}
+                  aria-expanded={mobileThemeDropdownOpen}
+                  aria-label="Select website theme"
+                >
+                  <Palette size={14} aria-hidden="true" />
+                  <span>{currentTheme?.name || "Theme"}</span>
+                  <span className={`theme-category-pill ${currentTheme?.category === "ai" ? "badge-ai" : "badge-normal"}`}>
+                    {currentTheme?.category === "ai" ? "AI" : "Normal"}
+                  </span>
+                  <ChevronDown size={13} className={`theme-caret ${mobileThemeDropdownOpen ? "rotate" : ""}`} aria-hidden="true" />
+                </button>
+                {mobileThemeDropdownOpen && (
+                  <div className="theme-selector-menu mobile-theme-menu" role="menu">
+                    <div className="theme-menu-header">
+                      <span className="theme-menu-title">Select Website Theme</span>
+                      <span className="theme-menu-count">{THEMES.length} Themes</span>
+                    </div>
+                    <div className="theme-group-label">AI Themes ({THEMES.filter(t => t.category === "ai").length})</div>
+                    <div className="theme-options-grid">
+                      {THEMES.filter((t) => t.category === "ai").map((theme) => {
+                        const isSelected = currentTheme?.id === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
+                            onClick={() => handleThemeSelect(theme.id)}
+                            role="menuitem"
+                          >
+                            <span
+                              className="theme-swatch-pip"
+                              style={{
+                                background: Array.isArray(theme.swatch)
+                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
+                                  : theme.accentColor
+                              }}
+                              aria-hidden="true"
+                            />
+                            <div className="theme-option-text">
+                              <span className="theme-option-name">{theme.name}</span>
+                              <span className="theme-option-tagline">{theme.tagline}</span>
+                            </div>
+                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="theme-group-label" style={{ marginTop: "10px" }}>
+                      Normal Themes ({THEMES.filter(t => t.category === "normal").length})
+                    </div>
+                    <div className="theme-options-grid">
+                      {THEMES.filter((t) => t.category === "normal").map((theme) => {
+                        const isSelected = currentTheme?.id === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
+                            onClick={() => handleThemeSelect(theme.id)}
+                            role="menuitem"
+                          >
+                            <span
+                              className="theme-swatch-pip"
+                              style={{
+                                background: Array.isArray(theme.swatch)
+                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
+                                  : theme.accentColor
+                              }}
+                              aria-hidden="true"
+                            />
+                            <div className="theme-option-text">
+                              <span className="theme-option-name">{theme.name}</span>
+                              <span className="theme-option-tagline">{theme.tagline}</span>
+                            </div>
+                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
               <div className="subtheme-toggle-cluster mobile-subtheme-cluster" role="group" aria-label="Theme mode: Light or Dark">
                 <button
                   type="button"
@@ -416,7 +534,101 @@ export default function App() {
             </div>
           </nav>
           <div className="header-actions">
-            <div className="header-theme-controls" role="group" aria-label="Theme mode selection">
+            <div className="header-theme-controls" role="group" aria-label="Theme mode and theme selection">
+              {/* Theme Selector Dropdown */}
+              <div className="theme-selector-dropdown-wrapper" ref={themeDropdownRef}>
+                <button
+                  type="button"
+                  className={`theme-selector-toggle-btn ${themeDropdownOpen ? "active" : ""}`}
+                  onClick={() => setThemeDropdownOpen((v) => !v)}
+                  aria-expanded={themeDropdownOpen}
+                  aria-haspopup="true"
+                  aria-label={`Current Theme: ${currentTheme?.name || "Theme"}. Click to change theme.`}
+                  title="Choose Website Theme"
+                >
+                  <Palette size={14} className="theme-palette-icon" aria-hidden="true" />
+                  <span className="theme-current-name">{currentTheme?.name || "Theme"}</span>
+                  <span className={`theme-category-pill ${currentTheme?.category === "ai" ? "badge-ai" : "badge-normal"}`}>
+                    {currentTheme?.category === "ai" ? "AI" : "Normal"}
+                  </span>
+                  <ChevronDown size={12} className={`theme-caret ${themeDropdownOpen ? "rotate" : ""}`} aria-hidden="true" />
+                </button>
+                {themeDropdownOpen && (
+                  <div className="theme-selector-menu" role="menu">
+                    <div className="theme-menu-header">
+                      <span className="theme-menu-title">Select Website Theme</span>
+                      <span className="theme-menu-count">{THEMES.length} Themes</span>
+                    </div>
+
+                    <div className="theme-group-label">AI Themes ({THEMES.filter(t => t.category === "ai").length})</div>
+                    <div className="theme-options-grid">
+                      {THEMES.filter((t) => t.category === "ai").map((theme) => {
+                        const isSelected = currentTheme?.id === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
+                            onClick={() => handleThemeSelect(theme.id)}
+                            role="menuitem"
+                            title={theme.tagline}
+                          >
+                            <span
+                              className="theme-swatch-pip"
+                              style={{
+                                background: Array.isArray(theme.swatch)
+                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
+                                  : theme.accentColor
+                              }}
+                              aria-hidden="true"
+                            />
+                            <div className="theme-option-text">
+                              <span className="theme-option-name">{theme.name}</span>
+                              <span className="theme-option-tagline">{theme.tagline}</span>
+                            </div>
+                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="theme-group-label" style={{ marginTop: "10px" }}>
+                      Normal Themes ({THEMES.filter(t => t.category === "normal").length})
+                    </div>
+                    <div className="theme-options-grid">
+                      {THEMES.filter((t) => t.category === "normal").map((theme) => {
+                        const isSelected = currentTheme?.id === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
+                            onClick={() => handleThemeSelect(theme.id)}
+                            role="menuitem"
+                            title={theme.tagline}
+                          >
+                            <span
+                              className="theme-swatch-pip"
+                              style={{
+                                background: Array.isArray(theme.swatch)
+                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
+                                  : theme.accentColor
+                              }}
+                              aria-hidden="true"
+                            />
+                            <div className="theme-option-text">
+                              <span className="theme-option-name">{theme.name}</span>
+                              <span className="theme-option-tagline">{theme.tagline}</span>
+                            </div>
+                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
                 className={`theme-control-btn theme-btn-light ${subthemeMode === "light" ? "active" : ""}`}
