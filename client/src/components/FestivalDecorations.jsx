@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { X, Sparkles, Calendar, ChevronRight } from "lucide-react";
+import { Clock } from "lucide-react";
 import { api } from "../api";
 import { getCalendarOverview } from "../services/indian-calendar";
 
@@ -147,7 +147,14 @@ const MOTIF_COMPONENTS = {
  */
 export function FestiveBanner() {
   const [calendarData, setCalendarData] = useState(() => getCalendarOverview());
-  const [dismissed, setDismissed] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -172,13 +179,18 @@ export function FestiveBanner() {
     greeting: "Spreading Joy Through Community Welfare & Service",
     socialMessage: "AGNI Rural Welfare Society actively conducts grassroots education, healthcare camps, youth leadership, and women empowerment across West Bengal.",
   };
-  const isEnabled = calendarData?.settings?.enableFestiveBanner !== false;
   const customMessage = calendarData?.settings?.customMessage || "";
 
-  // If feature disabled, or dismissed by user
-  if (!isEnabled || dismissed) {
-    return null;
-  }
+  const istFormattedTime = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(now);
 
   const MotifComponent = MOTIF_COMPONENTS[activeFestival.culturalMotif] || FlameMotifSvg;
 
@@ -186,7 +198,7 @@ export function FestiveBanner() {
     <aside
       className="festive-banner-root"
       role="region"
-      aria-label={`Festival Greeting: ${activeFestival.name}`}
+      aria-label={`Announcement & IST Clock: ${activeFestival.name}`}
     >
       <div className="festive-banner">
         <div className="festive-banner-inner">
@@ -236,15 +248,15 @@ export function FestiveBanner() {
             </div>
           </div>
           <div className="festive-actions">
-            <button
-              type="button"
-              className="festive-dismiss-btn"
-              onClick={() => setDismissed(true)}
-              aria-label="Dismiss festival announcement"
-              title="Dismiss for this session"
+            <div
+              className="festive-ist-clock"
+              aria-label="Current Indian Standard Time (IST)"
+              aria-live="off"
             >
-              <X size={16} />
-            </button>
+              <Clock size={14} className="festive-clock-icon" aria-hidden="true" />
+              <span className="festive-clock-time">{istFormattedTime}</span>
+              <span className="festive-clock-tz">IST</span>
+            </div>
           </div>
         </div>
       </div>

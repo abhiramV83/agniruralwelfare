@@ -106,33 +106,20 @@ export default function App() {
     [menu, setMenu] = useState(false),
     [loginDropdownOpen, setLoginDropdownOpen] = useState(false),
     [donateDropdownOpen, setDonateDropdownOpen] = useState(false),
-    [themeDropdownOpen, setThemeDropdownOpen] = useState(false),
-    [mobileThemeDropdownOpen, setMobileThemeDropdownOpen] = useState(false),
     [currentTheme, setCurrentTheme] = useState(() => getCurrentTheme()),
     [subthemeMode, setSubthemeModeState] = useState(() => getCurrentSubthemeMode(currentTheme?.mode)),
     [, setContentVersion] = useState(0);
   const location = useLocation();
   const loginDropdownRef = React.useRef(null);
   const donateDropdownRef = React.useRef(null);
-  const themeDropdownRef = React.useRef(null);
-  const mobileThemeDropdownRef = React.useRef(null);
+  const mobileDonateDropdownRef = React.useRef(null);
 
   const handleSubthemeChange = (mode) => {
     const nextMode = setSubthemeMode(mode);
     setSubthemeModeState(nextMode);
   };
 
-  const handleThemeSelect = (themeId) => {
-    const res = setTheme(themeId, subthemeMode);
-    if (res) {
-      setCurrentTheme(res.theme);
-      setSubthemeModeState(res.mode);
-    }
-    setThemeDropdownOpen(false);
-    setMobileThemeDropdownOpen(false);
-  };
-
-  // Synchronize state when theme is changed from Homepage or any other component
+  // Synchronize state when theme is changed from any component
   useEffect(() => {
     const handleThemeEvent = (e) => {
       if (e.detail?.theme) setCurrentTheme(e.detail.theme);
@@ -142,44 +129,38 @@ export default function App() {
     return () => window.removeEventListener("agni-theme-changed", handleThemeEvent);
   }, []);
 
-  // Close Login, Donate & Theme dropdowns on outside click, Escape key, or route navigation
+  // Close Login & Donate dropdowns on outside click, Escape key, or route navigation
   useEffect(() => {
-    if (!loginDropdownOpen && !donateDropdownOpen && !themeDropdownOpen && !mobileThemeDropdownOpen) return;
+    if (!loginDropdownOpen && !donateDropdownOpen) return;
     const handleOutsideClick = (e) => {
       if (loginDropdownRef.current && !loginDropdownRef.current.contains(e.target)) {
         setLoginDropdownOpen(false);
       }
-      if (donateDropdownRef.current && !donateDropdownRef.current.contains(e.target)) {
+      const inDesktopDonate = donateDropdownRef.current && donateDropdownRef.current.contains(e.target);
+      const inMobileDonate = mobileDonateDropdownRef.current && mobileDonateDropdownRef.current.contains(e.target);
+      if (!inDesktopDonate && !inMobileDonate) {
         setDonateDropdownOpen(false);
-      }
-      if (themeDropdownRef.current && !themeDropdownRef.current.contains(e.target)) {
-        setThemeDropdownOpen(false);
-      }
-      if (mobileThemeDropdownRef.current && !mobileThemeDropdownRef.current.contains(e.target)) {
-        setMobileThemeDropdownOpen(false);
       }
     };
     const handleEscape = (e) => {
       if (e.key === "Escape") {
         setLoginDropdownOpen(false);
         setDonateDropdownOpen(false);
-        setThemeDropdownOpen(false);
-        setMobileThemeDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("touchstart", handleOutsideClick, { passive: true });
     document.addEventListener("keydown", handleEscape);
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [loginDropdownOpen, donateDropdownOpen, themeDropdownOpen, mobileThemeDropdownOpen]);
+  }, [loginDropdownOpen, donateDropdownOpen]);
 
   useEffect(() => {
     setLoginDropdownOpen(false);
     setDonateDropdownOpen(false);
-    setThemeDropdownOpen(false);
-    setMobileThemeDropdownOpen(false);
   }, [location.pathname]);
   const primaryLinks = [
     { label: "Home", to: "/" },
@@ -197,7 +178,42 @@ export default function App() {
   const [scrolled, setScrolled] = useState(false);
   const [sectionFocus, setSectionFocus] = useState(location.pathname);
   const [footerVisible, setFooterVisible] = useState(false);
-  const mobileDonateHidden = footerVisible || location.pathname.startsWith("/epfo") || ["/donate", "/epfo-donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship", "/forgot-password", "/reset-password"].includes(location.pathname);
+  const isEpfoRoute = location.pathname === "/epfo-donate" || location.pathname.startsWith("/donate/epfo");
+  const mobileDonateHidden = footerVisible || isEpfoRoute || location.pathname.startsWith("/epfo") || ["/donate", "/login", "/register", "/admin/login", "/admin", "/member", "/enroll", "/internship", "/forgot-password", "/reset-password"].includes(location.pathname);
+
+  const renderDonateDropdownMenu = () => (
+    <div className="login-dropdown-menu donate-dropdown-menu" role="menu" aria-label="Donation destinations">
+      <Link
+        to="/donate"
+        className={`login-dropdown-item${location.pathname === "/donate" ? " current" : ""}`}
+        role="menuitem"
+        onClick={() => { setDonateDropdownOpen(false); setMenu(false); }}
+      >
+        <span className="dropdown-ai-icon-pill donate-pill">
+          <Heart size={18} aria-hidden="true" />
+        </span>
+        <div className="dropdown-item-details">
+          <span className="dropdown-item-label">Donate Now</span>
+          <span className="dropdown-item-hint">Support Agni Rural Welfare Society</span>
+        </div>
+      </Link>
+
+      <Link
+        to="/donate/epfo"
+        className={`login-dropdown-item${isEpfoRoute ? " current" : ""}`}
+        role="menuitem"
+        onClick={() => { setDonateDropdownOpen(false); setMenu(false); }}
+      >
+        <span className="dropdown-ai-icon-pill epfo-pill">
+          <ShieldCheck size={18} aria-hidden="true" />
+        </span>
+        <div className="dropdown-item-details">
+          <span className="dropdown-item-label">EPFO Donate</span>
+          <span className="dropdown-item-hint">Employee Welfare &amp; UAN Guidance</span>
+        </div>
+      </Link>
+    </div>
+  );
   useEffect(() => {
     let live = true;
     try {
@@ -388,112 +404,24 @@ export default function App() {
               </div>
             </details>
             <div className="mobile-nav-actions">
-              <div className="mobile-theme-selector-wrap" ref={mobileThemeDropdownRef}>
+              <div className="mobile-theme-toggle-wrap">
                 <button
                   type="button"
-                  className="mobile-theme-selector-btn"
-                  onClick={() => setMobileThemeDropdownOpen(!mobileThemeDropdownOpen)}
-                  aria-expanded={mobileThemeDropdownOpen}
-                  aria-label="Select website theme"
+                  className="theme-mode-toggle-single mobile-theme-toggle"
+                  onClick={() => handleSubthemeChange(subthemeMode === "light" ? "dark" : "light")}
+                  aria-label={`Switch to ${subthemeMode === "light" ? "Dark" : "Light"} theme`}
                 >
-                  <Palette size={14} aria-hidden="true" />
-                  <span>{currentTheme?.name || "Theme"}</span>
-                  <span className={`theme-category-pill ${currentTheme?.category === "ai" ? "badge-ai" : "badge-normal"}`}>
-                    {currentTheme?.category === "ai" ? "AI" : "Normal"}
-                  </span>
-                  <ChevronDown size={13} className={`theme-caret ${mobileThemeDropdownOpen ? "rotate" : ""}`} aria-hidden="true" />
-                </button>
-                {mobileThemeDropdownOpen && (
-                  <div className="theme-selector-menu mobile-theme-menu" role="menu">
-                    <div className="theme-menu-header">
-                      <span className="theme-menu-title">Select Website Theme</span>
-                      <span className="theme-menu-count">{THEMES.length} Themes</span>
-                    </div>
-                    <div className="theme-group-label">AI Themes ({THEMES.filter(t => t.category === "ai").length})</div>
-                    <div className="theme-options-grid">
-                      {THEMES.filter((t) => t.category === "ai").map((theme) => {
-                        const isSelected = currentTheme?.id === theme.id;
-                        return (
-                          <button
-                            key={theme.id}
-                            type="button"
-                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
-                            onClick={() => handleThemeSelect(theme.id)}
-                            role="menuitem"
-                          >
-                            <span
-                              className="theme-swatch-pip"
-                              style={{
-                                background: Array.isArray(theme.swatch)
-                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
-                                  : theme.accentColor
-                              }}
-                              aria-hidden="true"
-                            />
-                            <div className="theme-option-text">
-                              <span className="theme-option-name">{theme.name}</span>
-                              <span className="theme-option-tagline">{theme.tagline}</span>
-                            </div>
-                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="theme-group-label" style={{ marginTop: "10px" }}>
-                      Normal Themes ({THEMES.filter(t => t.category === "normal").length})
-                    </div>
-                    <div className="theme-options-grid">
-                      {THEMES.filter((t) => t.category === "normal").map((theme) => {
-                        const isSelected = currentTheme?.id === theme.id;
-                        return (
-                          <button
-                            key={theme.id}
-                            type="button"
-                            className={`theme-option-item ${isSelected ? "selected" : ""}`}
-                            onClick={() => handleThemeSelect(theme.id)}
-                            role="menuitem"
-                          >
-                            <span
-                              className="theme-swatch-pip"
-                              style={{
-                                background: Array.isArray(theme.swatch)
-                                  ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
-                                  : theme.accentColor
-                              }}
-                              aria-hidden="true"
-                            />
-                            <div className="theme-option-text">
-                              <span className="theme-option-name">{theme.name}</span>
-                              <span className="theme-option-tagline">{theme.tagline}</span>
-                            </div>
-                            {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="subtheme-toggle-cluster mobile-subtheme-cluster" role="group" aria-label="Theme mode: Light or Dark">
-                <button
-                  type="button"
-                  className={`subtheme-btn ${subthemeMode === "light" ? "active" : ""}`}
-                  onClick={() => handleSubthemeChange("light")}
-                  aria-pressed={subthemeMode === "light"}
-                  title={`Switch to ${currentTheme?.name || "Theme"} Light Mode`}
-                >
-                  <Sun size={13} aria-hidden="true" />
-                  <span>Light</span>
-                </button>
-                <button
-                  type="button"
-                  className={`subtheme-btn ${subthemeMode === "dark" ? "active" : ""}`}
-                  onClick={() => handleSubthemeChange("dark")}
-                  aria-pressed={subthemeMode === "dark"}
-                  title={`Switch to ${currentTheme?.name || "Theme"} Dark Mode`}
-                >
-                  <Moon size={13} aria-hidden="true" />
-                  <span>Dark</span>
+                  {subthemeMode === "light" ? (
+                    <>
+                      <Moon size={15} className="theme-toggle-icon" aria-hidden="true" />
+                      <span>Switch to Dark Mode</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sun size={15} className="theme-toggle-icon" aria-hidden="true" />
+                      <span>Switch to Light Mode</span>
+                    </>
+                  )}
                 </button>
               </div>
               {user ? (
@@ -528,7 +456,7 @@ export default function App() {
                   <Heart size={16} className="donate-heart-icon" aria-hidden="true" />
                   <span>Donate Now</span>
                 </Link>
-                <Link className="button secondary donate-membership-btn" to="/epfo-donate" onClick={() => setMenu(false)}>
+                <Link className="button secondary donate-membership-btn" to="/donate/epfo" onClick={() => setMenu(false)}>
                   <ShieldCheck size={15} aria-hidden="true" />
                   <span>EPFO Donate</span>
                 </Link>
@@ -536,125 +464,26 @@ export default function App() {
             </div>
           </nav>
           <div className="header-actions">
-            {/* Theme Selector Dropdown */}
-            <div className="theme-selector-dropdown-wrapper" ref={themeDropdownRef}>
-              <button
-                type="button"
-                className={`theme-selector-toggle-btn ${themeDropdownOpen ? "active" : ""}`}
-                onClick={() => setThemeDropdownOpen((v) => !v)}
-                aria-expanded={themeDropdownOpen}
-                aria-haspopup="true"
-                aria-label={`Current Theme: ${currentTheme?.name || "Theme"}. Click to change theme.`}
-                title="Choose Website Theme"
-              >
-                <Palette size={14} className="theme-palette-icon" aria-hidden="true" />
-                <span className="theme-current-name">{currentTheme?.name || "Theme"}</span>
-                <span className={`theme-category-pill ${currentTheme?.category === "ai" ? "badge-ai" : "badge-normal"}`}>
-                  {currentTheme?.category === "ai" ? "AI" : "Normal"}
-                </span>
-                <ChevronDown size={12} className={`theme-caret ${themeDropdownOpen ? "rotate" : ""}`} aria-hidden="true" />
-              </button>
-              {themeDropdownOpen && (
-                <div className="theme-selector-menu" role="menu">
-                  <div className="theme-menu-header">
-                    <span className="theme-menu-title">Select Website Theme</span>
-                    <span className="theme-menu-count">{THEMES.length} Themes</span>
-                  </div>
-
-                  <div className="theme-group-label">AI Themes ({THEMES.filter(t => t.category === "ai").length})</div>
-                  <div className="theme-options-grid">
-                    {THEMES.filter((t) => t.category === "ai").map((theme) => {
-                      const isSelected = currentTheme?.id === theme.id;
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          className={`theme-option-item ${isSelected ? "selected" : ""}`}
-                          onClick={() => handleThemeSelect(theme.id)}
-                          role="menuitem"
-                          title={theme.tagline}
-                        >
-                          <span
-                            className="theme-swatch-pip"
-                            style={{
-                              background: Array.isArray(theme.swatch)
-                                ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
-                                : theme.accentColor
-                            }}
-                            aria-hidden="true"
-                          />
-                          <div className="theme-option-text">
-                            <span className="theme-option-name">{theme.name}</span>
-                            <span className="theme-option-tagline">{theme.tagline}</span>
-                          </div>
-                          {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="theme-group-label" style={{ marginTop: "10px" }}>
-                    Normal Themes ({THEMES.filter(t => t.category === "normal").length})
-                  </div>
-                  <div className="theme-options-grid">
-                    {THEMES.filter((t) => t.category === "normal").map((theme) => {
-                      const isSelected = currentTheme?.id === theme.id;
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          className={`theme-option-item ${isSelected ? "selected" : ""}`}
-                          onClick={() => handleThemeSelect(theme.id)}
-                          role="menuitem"
-                          title={theme.tagline}
-                        >
-                          <span
-                            className="theme-swatch-pip"
-                            style={{
-                              background: Array.isArray(theme.swatch)
-                                ? `linear-gradient(135deg, ${theme.swatch.join(", ")})`
-                                : theme.accentColor
-                            }}
-                            aria-hidden="true"
-                          />
-                          <div className="theme-option-text">
-                            <span className="theme-option-name">{theme.name}</span>
-                            <span className="theme-option-tagline">{theme.tagline}</span>
-                          </div>
-                          {isSelected && <Check size={14} className="theme-check-icon" aria-hidden="true" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+            {/* Single Compact Sun/Moon Theme Toggle Button */}
+            <button
+              type="button"
+              className="theme-mode-toggle-single"
+              onClick={() => handleSubthemeChange(subthemeMode === "light" ? "dark" : "light")}
+              aria-label={`Switch to ${subthemeMode === "light" ? "Dark" : "Light"} theme`}
+              title={`Switch to ${subthemeMode === "light" ? "Dark" : "Light"} theme`}
+            >
+              {subthemeMode === "light" ? (
+                <>
+                  <Moon size={15} className="theme-toggle-icon" aria-hidden="true" />
+                  <span className="theme-toggle-label">Dark</span>
+                </>
+              ) : (
+                <>
+                  <Sun size={15} className="theme-toggle-icon" aria-hidden="true" />
+                  <span className="theme-toggle-label">Light</span>
+                </>
               )}
-            </div>
-
-            {/* Light / Dark Segmented Control (One clean outer container, two buttons) */}
-            <div className="theme-mode-segmented-control" role="group" aria-label="Theme mode: Light or Dark">
-              <button
-                type="button"
-                className={`theme-mode-btn mode-light ${subthemeMode === "light" ? "active" : ""}`}
-                onClick={() => handleSubthemeChange("light")}
-                aria-pressed={subthemeMode === "light"}
-                title="Switch to Light Theme"
-                aria-label="Light Theme"
-              >
-                <Sun size={14} aria-hidden="true" />
-                <span>Light</span>
-              </button>
-              <button
-                type="button"
-                className={`theme-mode-btn mode-dark ${subthemeMode === "dark" ? "active" : ""}`}
-                onClick={() => handleSubthemeChange("dark")}
-                aria-pressed={subthemeMode === "dark"}
-                title="Switch to Dark Theme"
-                aria-label="Dark Theme"
-              >
-                <Moon size={14} aria-hidden="true" />
-                <span>Dark</span>
-              </button>
-            </div>
+            </button>
             {user ? (
               <div className="login-dropdown-wrapper" ref={loginDropdownRef}>
                 <button
@@ -774,9 +603,12 @@ export default function App() {
               <button
                 type="button"
                 className={`button donate-action-btn donate-dropdown-toggle${donateDropdownOpen ? " active" : ""}`}
-                onClick={() => setDonateDropdownOpen((v) => !v)}
+                onClick={() => {
+                  setLoginDropdownOpen(false);
+                  setDonateDropdownOpen((v) => !v);
+                }}
                 aria-expanded={donateDropdownOpen}
-                aria-haspopup="true"
+                aria-haspopup="menu"
                 aria-label="Donation and EPFO options"
               >
                 <span className="donate-icon-bubble">
@@ -785,38 +617,7 @@ export default function App() {
                 <span className="donate-btn-text">Donate</span>
                 <ChevronDown size={13} className={`dropdown-caret${donateDropdownOpen ? " rotate" : ""}`} aria-hidden="true" />
               </button>
-              {donateDropdownOpen && (
-                <div className="login-dropdown-menu donate-dropdown-menu" role="menu">
-                  <Link
-                    to="/donate"
-                    className={`login-dropdown-item${location.pathname === "/donate" ? " current" : ""}`}
-                    role="menuitem"
-                    onClick={() => setDonateDropdownOpen(false)}
-                  >
-                    <span className="dropdown-ai-icon-pill donate-pill">
-                      <Heart size={18} aria-hidden="true" />
-                    </span>
-                    <div className="dropdown-item-details">
-                      <span className="dropdown-item-label">Donate Now</span>
-                      <span className="dropdown-item-hint">Support rural welfare &amp; education</span>
-                    </div>
-                  </Link>
-                  <Link
-                    to="/epfo-donate"
-                    className={`login-dropdown-item${location.pathname === "/epfo-donate" ? " current" : ""}`}
-                    role="menuitem"
-                    onClick={() => setDonateDropdownOpen(false)}
-                  >
-                    <span className="dropdown-ai-icon-pill register-pill" style={{ background: "rgba(16, 185, 129, 0.15)", color: "#10b981" }}>
-                      <ShieldCheck size={18} aria-hidden="true" />
-                    </span>
-                    <div className="dropdown-item-details">
-                      <span className="dropdown-item-label">EPFO Donate</span>
-                      <span className="dropdown-item-hint">Employee Welfare Contribution Initiative</span>
-                    </div>
-                  </Link>
-                </div>
-              )}
+              {donateDropdownOpen && renderDonateDropdownMenu()}
             </div>
           </div>
           <div className="header-mobile-right">
@@ -840,18 +641,35 @@ export default function App() {
                 <span>Login</span>
               </Link>
             )}
-            <Link className="button donate-action-btn mobile-header-donate" to="/donate" aria-label="Support our mission – Donate">
-              <span className="donate-icon-bubble">
-                <Heart size={13} className="donate-heart-icon" aria-hidden="true" />
-              </span>
-              <span className="donate-btn-text">Donate</span>
-            </Link>
+            <div className="donate-dropdown-wrapper mobile-donate-dropdown-wrapper" ref={mobileDonateDropdownRef}>
+              <button
+                type="button"
+                className={`button donate-action-btn mobile-header-donate donate-dropdown-toggle${donateDropdownOpen ? " active" : ""}`}
+                onClick={() => {
+                  setMenu(false);
+                  setDonateDropdownOpen((v) => !v);
+                }}
+                aria-expanded={donateDropdownOpen}
+                aria-haspopup="menu"
+                aria-label="Donation and EPFO options"
+              >
+                <span className="donate-icon-bubble">
+                  <Heart size={13} className="donate-heart-icon" aria-hidden="true" />
+                </span>
+                <span className="donate-btn-text">Donate</span>
+                <ChevronDown size={12} className={`dropdown-caret${donateDropdownOpen ? " rotate" : ""}`} aria-hidden="true" />
+              </button>
+              {donateDropdownOpen && renderDonateDropdownMenu()}
+            </div>
             <button
               className="icon-button menu-button"
               aria-label={c.demo.menu}
               aria-expanded={menu}
               aria-controls="primary-nav"
-              onClick={() => setMenu(!menu)}
+              onClick={() => {
+                setDonateDropdownOpen(false);
+                setMenu(!menu);
+              }}
             >
               {menu ? <X /> : <Menu />}
               <span className="sr-only">{menu ? "Close menu" : "Open menu"}</span>
@@ -860,7 +678,7 @@ export default function App() {
         </div>
       </header>
       <main id="main" tabIndex={-1}>
-        <Boundary>
+        <Boundary key={location.pathname}>
           <Suspense
             fallback={
               <div className="container page" style={{ minHeight: "50vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -879,7 +697,10 @@ export default function App() {
               <Route path="/volunteer" element={<Volunteer />} />
               <Route path="/supporters" element={<Supporters />} />
               <Route path="/donate" element={<Donate />} />
-              <Route path="/epfo-donate" element={<EmployeeWelfarePage />} />
+              <Route path="/donate/epfo" element={<EmployeeWelfarePage view="landing" />} />
+              <Route path="/donate/epfo/welfare-contribution" element={<EmployeeWelfarePage view="welfare" />} />
+              <Route path="/donate/epfo/uan-guidance" element={<EmployeeWelfarePage view="uan" />} />
+              <Route path="/epfo-donate" element={<EmployeeWelfarePage view="landing" />} />
               <Route path="/epfo" element={<Protected admin><EpfoModule /></Protected>} />
               <Route path="/epfo/*" element={<Protected admin><EpfoModule /></Protected>} />
               <Route path="/contact" element={<Contact />} />

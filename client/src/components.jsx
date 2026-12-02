@@ -6,11 +6,12 @@ import { Link } from "react-router-dom";
 import c from "./content/site.json";
 export const copy = c;
 export function replaceSiteCopy(next) {
+  if (!next || typeof next !== "object") return;
   const merge = (target, source) => {
     if (Array.isArray(source)) return source.map((value) => value && typeof value === "object" ? merge({}, value) : value);
     if (!source || typeof source !== "object") return source;
-    for (const key of Object.keys(target)) if (!(key in source)) delete target[key];
     for (const [key, value] of Object.entries(source)) {
+      if (value === undefined || value === null) continue;
       if (Array.isArray(value)) target[key] = merge([], value);
       else if (value && typeof value === "object") target[key] = merge(target[key] && typeof target[key] === "object" && !Array.isArray(target[key]) ? target[key] : {}, value);
       else target[key] = value;
