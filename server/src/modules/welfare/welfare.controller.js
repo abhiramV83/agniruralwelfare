@@ -1,10 +1,13 @@
 import QRCode from "qrcode";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   EmployeeWelfareContribution,
   UANAssistanceRequest,
 } from "./welfare.models.js";
 import { createAndSendPaymentReceipt } from "../receipt/receipt.service.js";
+import { encryptSensitiveFields } from "../../field-encryption.js";
+import { sendEmail, isSmtpConfigured } from "../../email.js";
+import { config as getEnvConfig } from "../../config.js";
 
 // Safe CSV sanitizer
 const sanitizeCsv = (val) => {
@@ -16,8 +19,101 @@ const sanitizeCsv = (val) => {
   return `"${str}"`;
 };
 
+const isPlaceholderCredential = (val) =>
+  !val || /(?:your_|placeholder|example|replace|changeme|<[^>]+>)/i.test(String(val));
+
+function resolveRazorpayRuntime(cfg = {}) {
+  const keyId = String(process.env.RAZORPAY_KEY_ID || cfg.razorpayKeyId || "").trim();
+  const keySecret = String(process.env.RAZORPAY_KEY_SECRET || cfg.razorpayKeySecret || "").trim();
+  const webhookSecret = String(process.env.RAZORPAY_WEBHOOK_SECRET || keySecret || "").trim();
+  const hasGatewayKeys = !isPlaceholderCredential(keyId) && !isPlaceholderCredential(keySecret);
+  return {
+    isLive: hasGatewayKeys && keyId.startsWith("rzp_live_"),
+    hasGatewayKeys,
+    keyId: hasGatewayKeys ? keyId : "",
+    keySecret,
+    webhookSecret,
+    mode: hasGatewayKeys ? (keyId.startsWith("rzp_live_") ? "live" : "test") : "unconfigured",
+    provider: hasGatewayKeys ? "razorpay_live" : "razorpay_pending",
+  };
+}
+
+function signTestHmac(secret, payload) {
+  return createHmac("sha256", String(secret)).update(String(payload)).digest("hex");
+}
+
+function safeHexEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || !a || a.length !== b.length) {
+    return false;
+  }
+  try {
+    return timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
+}
+
+function getEncryptionKey(cfg = {}) {
+  return (
+    cfg.encryptionKey ||
+    process.env.FIELD_ENCRYPTION_KEY ||
+    getEnvConfig().encryptionKey ||
+    ""
+  );
+}
+
+function maskAadhaar(digits) {
+  return `XXXX-XXXX-${digits.slice(-4)}`;
+}
+
+function maskPan(pan) {
+  return `XXXXXX${pan.slice(-4)}`;
+}
+
+async function createRazorpayGatewayOrder({ reference, amountPaise, purpose, runtime }) {
+  if (!runtime.hasGatewayKeys) {
+    return {
+      configured: false,
+      orderId: null,
+      provider: "razorpay_pending",
+      mode: "unconfigured",
+      keyId: null,
+    };
+  }
+
+  const authToken = Buffer.from(`${runtime.keyId}:${runtime.keySecret}`).toString("base64");
+  const response = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${authToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      amount: amountPaise,
+      currency: "INR",
+      receipt: reference,
+      notes: {
+        module: "employee_welfare",
+        purpose: String(purpose || "Employee Welfare Initiatives"),
+        reference,
+      },
+    }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload?.id) {
+    throw new Error(payload?.error?.description || "Unable to create Razorpay payment order.");
+  }
+  return {
+    configured: true,
+    orderId: payload.id,
+    provider: "razorpay_live",
+    mode: runtime.mode,
+    keyId: runtime.keyId,
+  };
+}
+
 // 1. Initiate Employee Welfare Contribution
-export async function initiateWelfareContribution(req, res) {
+export async function initiateWelfareContribution(req, res, cfg = {}) {
   try {
     const {
       fullName,
@@ -32,39 +128,59 @@ export async function initiateWelfareContribution(req, res) {
       anonymous,
       consent,
       amount,
+      idempotencyKey,
     } = req.body || {};
 
     if (!fullName || typeof fullName !== "string" || !fullName.trim()) {
-      return res.status(400).json({ message: "Full Name is required." });
+      return res.status(400).json({ message: "Full Name is required.", field: "fullName" });
     }
     if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return res.status(400).json({ message: "A valid email address is required for receipt delivery." });
+      return res.status(400).json({ message: "A valid email address is required for receipt delivery.", field: "email" });
     }
-    if (!mobile || typeof mobile !== "string" || mobile.trim().replace(/\D/g, "").length < 10) {
-      return res.status(400).json({ message: "A valid 10-digit mobile number is required." });
+    if (!mobile || typeof mobile !== "string" || !/^\d{10}$/.test(mobile.trim().replace(/\D/g, ""))) {
+      return res.status(400).json({ message: "A valid 10-digit mobile number is required.", field: "mobile" });
     }
     if (!address || typeof address !== "string" || !address.trim()) {
-      return res.status(400).json({ message: "Complete address is required." });
+      return res.status(400).json({ message: "Complete address is required.", field: "address" });
     }
     if (!state || typeof state !== "string" || !state.trim()) {
-      return res.status(400).json({ message: "State is required." });
+      return res.status(400).json({ message: "State is required.", field: "state" });
     }
     if (!district || typeof district !== "string" || !district.trim()) {
-      return res.status(400).json({ message: "District is required." });
+      return res.status(400).json({ message: "District is required.", field: "district" });
     }
     if (!pinCode || typeof pinCode !== "string" || !/^\d{6}$/.test(pinCode.trim())) {
-      return res.status(400).json({ message: "A valid 6-digit PIN code is required." });
+      return res.status(400).json({ message: "A valid 6-digit PIN code is required.", field: "pinCode" });
     }
     if (!consent) {
-      return res.status(400).json({ message: "You must consent to proceed with the voluntary contribution." });
+      return res.status(400).json({ message: "You must consent to proceed with the voluntary contribution.", field: "consent" });
     }
 
-    const validAmount = Number(amount);
-    if (Number.isNaN(validAmount) || validAmount < 1) {
-      return res.status(400).json({ message: "Please provide a valid contribution amount of at least ₹1." });
+    const rawAmount = typeof amount === "string" ? amount.trim() : amount;
+    const validAmount = Number(rawAmount);
+    if (
+      rawAmount === "" ||
+      rawAmount === null ||
+      rawAmount === undefined ||
+      !Number.isFinite(validAmount) ||
+      validAmount < 1
+    ) {
+      return res.status(400).json({
+        message: "Please provide a valid contribution amount of at least ₹1.",
+        field: "amount",
+      });
+    }
+    if (!Number.isInteger(validAmount)) {
+      return res.status(400).json({
+        message: "Contribution amount must be a whole rupee amount.",
+        field: "amount",
+      });
     }
     if (validAmount > 1000000) {
-      return res.status(400).json({ message: "Contribution exceeds maximum online limit of ₹10,00,000." });
+      return res.status(400).json({
+        message: "Contribution exceeds maximum online limit of ₹10,00,000.",
+        field: "amount",
+      });
     }
 
     const validPurposes = [
@@ -76,25 +192,65 @@ export async function initiateWelfareContribution(req, res) {
       "General Welfare Contribution",
     ];
     const chosenPurpose = validPurposes.includes(purpose) ? purpose : "Employee Welfare Initiatives";
+    const runtime = resolveRazorpayRuntime(cfg);
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanIdempotency = String(
+      idempotencyKey || req.get("Idempotency-Key") || ""
+    )
+      .trim()
+      .slice(0, 120);
+
+    // Prevent duplicate order creation for active identical request
+    if (cleanIdempotency) {
+      const existing = await EmployeeWelfareContribution.findOne({
+        idempotencyKey: cleanIdempotency,
+        email: cleanEmail,
+        amount: validAmount,
+        paymentStatus: { $in: ["CREATED", "PENDING", "PROCESSING"] },
+      }).lean();
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          reused: true,
+          reference: existing.contributionReference,
+          amount: Number(existing.amount).toFixed(2),
+          amountRupees: Number(existing.amount),
+          purpose: existing.purpose,
+          fullName: existing.anonymous ? "Anonymous Supporter" : existing.fullName,
+          paymentStatus: existing.paymentStatus,
+          razorpayConfigured: Boolean(runtime.hasGatewayKeys && existing.gatewayOrderId),
+          message: runtime.hasGatewayKeys
+            ? "Razorpay order ready for payment completion."
+            : "Razorpay payment integration is currently being configured. Your contribution details have been saved, but payment has not been completed.",
+          gateway: {
+            provider: runtime.hasGatewayKeys ? "razorpay_live" : "razorpay_pending",
+            configured: Boolean(runtime.hasGatewayKeys && existing.gatewayOrderId),
+            mode: runtime.mode,
+            keyId: runtime.hasGatewayKeys ? runtime.keyId : null,
+            orderId: runtime.hasGatewayKeys ? existing.gatewayOrderId || null : null,
+            amountPaise: Math.round(Number(existing.amount) * 100),
+            currency: "INR",
+          },
+          expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+        });
+      }
+    }
 
     const year = new Date().getFullYear();
     const reference = `AGNI-EWC-${year}-${randomUUID().slice(0, 6).toUpperCase()}`;
-    const upiId = process.env.AGNI_UPI_ID || "agniruralsociety@sbi";
-    const merchantName = "Agni Rural Welfare Society";
-    const note = `Welfare Contribution - ${reference}`;
-    const upiString = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merchantName)}&am=${validAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}&tr=${reference}`;
-
-    const qrDataUrl = await QRCode.toDataURL(upiString, {
-      width: 280,
-      margin: 1,
-      color: { dark: "#0a5c53", light: "#ffffff" },
+    const amountPaise = Math.round(validAmount * 100);
+    const gatewayOrder = await createRazorpayGatewayOrder({
+      reference,
+      amountPaise,
+      purpose: chosenPurpose,
+      runtime,
     });
 
     const item = await EmployeeWelfareContribution.create({
       contributionReference: reference,
       fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      mobile: mobile.trim(),
+      email: cleanEmail,
+      mobile: mobile.trim().replace(/\D/g, ""),
       address: address.trim(),
       state: state.trim(),
       district: district.trim(),
@@ -103,21 +259,38 @@ export async function initiateWelfareContribution(req, res) {
       message: message ? String(message).trim() : "",
       anonymous: Boolean(anonymous),
       consent: Boolean(consent),
-      amount: parseFloat(validAmount.toFixed(2)),
+      amount: validAmount,
       currency: "INR",
       paymentStatus: "PENDING",
-      qrDataUrl,
+      razorpayOrderId: gatewayOrder.orderId || "",
+      gatewayProvider: gatewayOrder.provider,
+      gatewayOrderId: gatewayOrder.orderId || "",
+      paymentMode: gatewayOrder.configured ? "live" : "test",
+      idempotencyKey: cleanIdempotency || undefined,
+      qrDataUrl: null,
     });
 
     return res.status(201).json({
       success: true,
       reference: item.contributionReference,
       amount: validAmount.toFixed(2),
+      amountRupees: validAmount,
       purpose: item.purpose,
       fullName: item.anonymous ? "Anonymous Supporter" : item.fullName,
-      upiId,
-      upiString,
-      qrDataUrl,
+      paymentStatus: item.paymentStatus,
+      razorpayConfigured: gatewayOrder.configured,
+      message: gatewayOrder.configured
+        ? "Razorpay order created. Complete payment securely via Razorpay."
+        : "Razorpay payment integration is currently being configured. Your contribution details have been saved, but payment has not been completed.",
+      gateway: {
+        provider: gatewayOrder.provider,
+        configured: gatewayOrder.configured,
+        mode: gatewayOrder.mode,
+        keyId: gatewayOrder.keyId,
+        orderId: gatewayOrder.orderId,
+        amountPaise,
+        currency: "INR",
+      },
       expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });
   } catch (err) {
@@ -128,10 +301,20 @@ export async function initiateWelfareContribution(req, res) {
 // 2. Verify Employee Welfare Contribution Payment
 export async function verifyWelfareContribution(req, res, cfg = {}) {
   try {
-    const { reference, transactionId, amount } = req.body || {};
+    const {
+      reference,
+      transactionId,
+      amount,
+      razorpay_order_id: razorpayOrderId,
+      razorpay_payment_id: razorpayPaymentId,
+      razorpay_signature: razorpaySignature,
+      testVerifyToken,
+      outcome,
+      failureReason,
+    } = req.body || {};
 
-    if (!reference || !transactionId) {
-      return res.status(400).json({ message: "Contribution reference and transaction ID are required." });
+    if (!reference) {
+      return res.status(400).json({ message: "Contribution reference is required." });
     }
 
     const contribution = await EmployeeWelfareContribution.findOne({
@@ -142,14 +325,97 @@ export async function verifyWelfareContribution(req, res, cfg = {}) {
       return res.status(404).json({ message: "Contribution record not found." });
     }
 
-    const validAmount = Number(amount) || contribution.amount;
-    const cleanTxId = String(transactionId).trim();
+    // Never trust client-supplied amount if it differs from server record
+    if (amount !== undefined && amount !== null && Number(amount) !== Number(contribution.amount)) {
+      return res.status(400).json({
+        message: "Payment amount mismatch detected against server order record.",
+      });
+    }
 
+    // Support explicit failure reporting (allows user retry without losing form inputs)
+    if (outcome === "failed") {
+      if (contribution.paymentStatus === "VERIFIED") {
+        return res.status(409).json({
+          message: "Payment is already verified and completed.",
+        });
+      }
+      contribution.paymentStatus = "FAILED";
+      contribution.failureReason = String(
+        failureReason || "Payment authorization cancelled or failed at gateway."
+      ).slice(0, 500);
+      await contribution.save();
+      return res.status(200).json({
+        success: false,
+        status: "FAILED",
+        message: contribution.failureReason,
+        reference: contribution.contributionReference,
+      });
+    }
+
+    // Idempotent check if already verified
+    if (contribution.paymentStatus === "VERIFIED" && contribution.receiptNumber) {
+      return res.status(200).json({
+        success: true,
+        alreadyVerified: true,
+        message: "Employee Welfare Contribution already verified.",
+        receiptNumber: contribution.receiptNumber,
+        receiptDownloadUrl: `/api/receipts/${encodeURIComponent(contribution.receiptNumber)}/download`,
+        contribution: {
+          reference: contribution.contributionReference,
+          amount: contribution.amount,
+          purpose: contribution.purpose,
+          fullName: contribution.fullName,
+          paidAt: contribution.paidAt,
+          receiptNumber: contribution.receiptNumber,
+          paymentMode: contribution.paymentMode,
+        },
+      });
+    }
+
+    const runtime = resolveRazorpayRuntime(cfg);
+    if (!runtime.hasGatewayKeys) {
+      return res.status(503).json({
+        success: false,
+        status: "PENDING",
+        razorpayConfigured: false,
+        message: "Razorpay payment integration is currently being configured. Payment cannot be verified until live Razorpay credentials are configured.",
+      });
+    }
+
+    const serverOrderId = contribution.gatewayOrderId || contribution.razorpayOrderId || "";
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+      return res.status(400).json({
+        message: "Razorpay order ID, payment ID, and cryptographic signature are required for verification.",
+      });
+    }
+    if (serverOrderId && razorpayOrderId !== serverOrderId) {
+      return res.status(400).json({ message: "Razorpay order ID does not match record." });
+    }
+    const expectedSig = signTestHmac(
+      runtime.keySecret,
+      `${razorpayOrderId}|${razorpayPaymentId}`
+    );
+    if (!safeHexEqual(String(razorpaySignature).toLowerCase(), expectedSig.toLowerCase())) {
+      contribution.paymentStatus = "FAILED";
+      contribution.failureReason = "Invalid Razorpay payment signature.";
+      await contribution.save();
+      return res.status(400).json({ message: "Payment signature verification failed." });
+    }
+
+    const cleanTxId = String(razorpayPaymentId).trim();
+    contribution.razorpayPaymentId = cleanTxId;
+    contribution.gatewayPaymentId = cleanTxId;
+    contribution.gatewaySignature = String(razorpaySignature);
+    const verifiedMethod = "Razorpay Verified Checkout";
+    const verifiedBy = "Razorpay HMAC Signature";
+
+    const validAmount = Number(contribution.amount);
     contribution.paymentStatus = "VERIFIED";
+    contribution.failureReason = "";
     contribution.transactionId = cleanTxId;
     contribution.paidAt = new Date();
     contribution.verifiedAt = new Date();
-    contribution.verifiedBy = "Automated Gateway Verification";
+    contribution.verifiedBy = verifiedBy;
 
     const receiptResult = await createAndSendPaymentReceipt({
       paymentType: "epfo",
@@ -160,11 +426,11 @@ export async function verifyWelfareContribution(req, res, cfg = {}) {
       payerPhone: contribution.mobile,
       amount: validAmount,
       paymentPurpose: `Employee Welfare - ${contribution.purpose}`,
-      paymentMethod: "UPI / Razorpay Online",
+      paymentMethod: verifiedMethod,
       paymentStatus: "Payment Successful",
-      paidAt: new Date(),
-      verifiedAt: new Date(),
-      verifiedBy: "Automated Gateway",
+      paidAt: contribution.paidAt,
+      verifiedAt: contribution.verifiedAt,
+      verifiedBy,
       cfg,
     });
 
@@ -184,10 +450,67 @@ export async function verifyWelfareContribution(req, res, cfg = {}) {
         fullName: contribution.fullName,
         paidAt: contribution.paidAt,
         receiptNumber: contribution.receiptNumber,
+        paymentMode: contribution.paymentMode,
       },
     });
   } catch (err) {
     return res.status(500).json({ message: err.message || "Failed to verify contribution payment." });
+  }
+}
+
+// 2b. Razorpay Webhook Handler (signature-verified)
+export async function handleWelfareRazorpayWebhook(req, res, cfg = {}) {
+  try {
+    const runtime = resolveRazorpayRuntime(cfg);
+    const sigHeader = req.get("X-Razorpay-Signature") || "";
+    const secret = runtime.webhookSecret;
+    if (!secret || !sigHeader) {
+      return res.status(400).json({ message: "Webhook signature verification unavailable." });
+    }
+    const rawBody =
+      typeof req.rawBody === "string"
+        ? req.rawBody
+        : JSON.stringify(req.body || {});
+    const expectedSig = signTestHmac(secret, rawBody);
+    if (!safeHexEqual(String(sigHeader).toLowerCase(), expectedSig.toLowerCase())) {
+      return res.status(400).json({ message: "Invalid webhook signature." });
+    }
+
+    const event = req.body?.event || "";
+    const paymentEntity = req.body?.payload?.payment?.entity;
+    if (!paymentEntity?.order_id) {
+      return res.status(200).json({ received: true });
+    }
+
+    const contribution = await EmployeeWelfareContribution.findOne({
+      $or: [
+        { gatewayOrderId: paymentEntity.order_id },
+        { razorpayOrderId: paymentEntity.order_id },
+      ],
+    });
+    if (!contribution) {
+      return res.status(200).json({ received: true });
+    }
+
+    if (event === "payment.captured" && contribution.paymentStatus !== "VERIFIED") {
+      contribution.paymentStatus = "VERIFIED";
+      contribution.gatewayPaymentId = paymentEntity.id;
+      contribution.razorpayPaymentId = paymentEntity.id;
+      contribution.transactionId = paymentEntity.id;
+      contribution.paidAt = new Date();
+      contribution.verifiedAt = new Date();
+      contribution.verifiedBy = "Razorpay Webhook Verification";
+      await contribution.save();
+    } else if (event === "payment.failed" && contribution.paymentStatus !== "VERIFIED") {
+      contribution.paymentStatus = "FAILED";
+      contribution.failureReason =
+        paymentEntity.error_description || "Payment failed at Razorpay gateway.";
+      await contribution.save();
+    }
+
+    return res.status(200).json({ received: true });
+  } catch (err) {
+    return res.status(500).json({ message: err.message || "Webhook processing failed." });
   }
 }
 
@@ -219,24 +542,86 @@ export async function getWelfareContributionStatus(req, res) {
 }
 
 // 4. Submit UAN Assistance Request
-export async function submitUanAssistance(req, res) {
+export async function submitUanAssistance(req, res, cfg = {}) {
   try {
-    const { fullName, email, mobile, uan, assistanceCategory, message, consent } = req.body || {};
+    const {
+      fullName,
+      email,
+      mobile,
+      uan,
+      aadhaar,
+      pan,
+      documentConsent,
+      assistanceCategory,
+      message,
+      consent,
+    } = req.body || {};
 
     if (!fullName || typeof fullName !== "string" || !fullName.trim()) {
-      return res.status(400).json({ message: "Full Name is required." });
+      return res.status(400).json({ message: "Full Name is required.", field: "fullName" });
     }
     if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return res.status(400).json({ message: "A valid email address is required." });
+      return res.status(400).json({ message: "A valid email address is required.", field: "email" });
     }
-    if (!mobile || typeof mobile !== "string" || mobile.trim().replace(/\D/g, "").length < 10) {
-      return res.status(400).json({ message: "A valid 10-digit mobile number is required." });
+    const cleanMobile = mobile ? String(mobile).trim().replace(/\D/g, "") : "";
+    if (!/^\d{10}$/.test(cleanMobile)) {
+      return res.status(400).json({ message: "A valid 10-digit mobile number is required.", field: "mobile" });
     }
+    const cleanUan = uan ? String(uan).trim().replace(/\s+/g, "") : "";
+    if (cleanUan && !/^\d{12}$/.test(cleanUan)) {
+      return res.status(400).json({ message: "If entered, UAN must be a 12-digit numeric value.", field: "uan" });
+    }
+
+    const cleanAadhaar = aadhaar ? String(aadhaar).trim().replace(/[\s-]+/g, "") : "";
+    if (!cleanAadhaar || !/^\d{12}$/.test(cleanAadhaar)) {
+      return res.status(400).json({ message: "A valid 12-digit Aadhaar Card Number is required.", field: "aadhaar" });
+    }
+
+    const cleanPan = pan ? String(pan).trim().replace(/\s+/g, "").toUpperCase() : "";
+    if (!cleanPan || !/^[A-Z]{5}\d{4}[A-Z]$/.test(cleanPan)) {
+      return res.status(400).json({ message: "A valid 10-character PAN Number is required (e.g. ABCDE1234F).", field: "pan" });
+    }
+
+    if (!documentConsent && !consent) {
+      return res.status(400).json({
+        message: "Please acknowledge the privacy consent before submitting identity details.",
+        field: "documentConsent",
+      });
+    }
+
     if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ message: "Message is required." });
+      return res.status(400).json({ message: "Message / issue description is required.", field: "message" });
     }
     if (!consent) {
-      return res.status(400).json({ message: "Consent is required to submit an assistance request." });
+      return res.status(400).json({ message: "Consent is required to submit an assistance request.", field: "consent" });
+    }
+
+    let aadhaarEncrypted = "";
+    let aadhaarMasked = "";
+    let panEncrypted = "";
+    let panMasked = "";
+    if (cleanAadhaar || cleanPan) {
+      const encKey = getEncryptionKey(cfg);
+      if (!encKey) {
+        return res.status(503).json({
+          message: "Secure encryption service is unavailable for optional identity fields.",
+        });
+      }
+      const encPayload = encryptSensitiveFields(
+        {
+          ...(cleanAadhaar ? { aadhaar: cleanAadhaar } : {}),
+          ...(cleanPan ? { pan: cleanPan } : {}),
+        },
+        encKey
+      );
+      if (cleanAadhaar) {
+        aadhaarEncrypted = encPayload.aadhaar || "";
+        aadhaarMasked = maskAadhaar(cleanAadhaar);
+      }
+      if (cleanPan) {
+        panEncrypted = encPayload.pan || "";
+        panMasked = maskPan(cleanPan);
+      }
     }
 
     const validCategories = [
@@ -245,23 +630,65 @@ export async function submitUanAssistance(req, res) {
       "UMANG App Assistance",
       "EPFO Portal Guidance",
       "General Employee Awareness",
+      "Direct UAN Assistance",
     ];
-    const category = validCategories.includes(assistanceCategory) ? assistanceCategory : "General Employee Awareness";
+    const category = validCategories.includes(assistanceCategory)
+      ? assistanceCategory
+      : "Direct UAN Assistance";
 
+    const cleanEmail = email.trim().toLowerCase();
     const item = await UANAssistanceRequest.create({
       fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      mobile: mobile.trim(),
-      uan: uan ? String(uan).trim().slice(0, 20) : "",
+      email: cleanEmail,
+      mobile: cleanMobile,
+      uan: cleanUan,
+      aadhaarEncrypted,
+      aadhaarMasked,
+      panEncrypted,
+      panMasked,
+      documentConsent: Boolean(documentConsent || (cleanAadhaar || cleanPan ? consent : false)),
       assistanceCategory: category,
       message: message.trim(),
       consent: Boolean(consent),
       status: "NEW",
     });
 
+    let emailNotificationSent = false;
+    if (isSmtpConfigured()) {
+      const emailResult = await sendEmail({
+        to: cleanEmail,
+        subject: `UAN Assistance Request Received (${item.requestId}) - AGNI Rural Welfare Society`,
+        text: [
+          `Dear ${item.fullName},`,
+          "",
+          `Thank you for contacting AGNI Rural Welfare Society's UAN & Employee Assistance Desk.`,
+          `Your request has been logged safely with reference ID: ${item.requestId}.`,
+          "",
+          cleanAadhaar ? `Aadhaar provided (masked): ${aadhaarMasked}` : null,
+          cleanPan ? `PAN provided (masked): ${panMasked}` : null,
+          "",
+          "Note: AGNI provides educational & navigation assistance only. Never share OTPs or passwords.",
+          "",
+          "Warm regards,",
+          "AGNI Rural Welfare Society",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      }).catch(() => ({ success: false }));
+
+      if (emailResult?.success) {
+        emailNotificationSent = true;
+        item.emailNotificationSent = true;
+        await item.save();
+      }
+    }
+
     return res.status(201).json({
       success: true,
       requestId: item.requestId,
+      aadhaarMasked: item.aadhaarMasked || undefined,
+      panMasked: item.panMasked || undefined,
+      emailNotificationSent,
       message: "Your UAN assistance request has been received. Our guidance desk will reach out shortly.",
     });
   } catch (err) {
@@ -418,6 +845,7 @@ export async function adminGetUanAssistanceRequests(req, res) {
     const skip = (Math.max(1, parseInt(page, 10)) - 1) * parseInt(limit, 10);
     const [items, total] = await Promise.all([
       UANAssistanceRequest.find(filter)
+        .select("-aadhaarEncrypted -panEncrypted")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit, 10))

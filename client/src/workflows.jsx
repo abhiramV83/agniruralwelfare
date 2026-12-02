@@ -44,6 +44,9 @@ import {
   BookOpen,
   HeartPulse,
   GraduationCap,
+  AlertTriangle,
+  Lock,
+  X,
 } from "lucide-react";
 import { AiLoginIcon, AiRegisterIcon, AiAdminIcon, AdvancedAiLogo } from "./AiIcons";
 import { useSuccessPopup, useConfirmationDialog } from "./success-popup-context";
@@ -546,37 +549,85 @@ export function AuthPage({ initialTab = "Login" }) {
   );
 }
 export function Donate() {
-  const [kind, setKind] = useState("Donate"); // "Donate" | "Membership"
-  const [membershipType, setMembershipType] = useState("monthly");
-  const [amount, setAmount] = useState(1000);
-  const [customAmount, setCustomAmount] = useState("1000");
+  // Four distinct categories per specification
+  // "one_time" | "society_membership" | "monthly_support" | "annual_patron"
+  const [donateCategory, setDonateCategory] = useState("one_time");
+
+  // Shared supporter identity fields preserved safely across category switches
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [panNumber, setPanNumber] = useState("");
   const [address, setAddress] = useState("");
   const [message, setMessage] = useState("");
   const [consent, setConsent] = useState(true);
+
+  // Category A: One-Time Donation state (preserves existing One-Time behavior & fields)
+  const [amount, setAmount] = useState(1000);
+  const [customAmount, setCustomAmount] = useState("1000");
   const [purpose, setPurpose] = useState("Rural Education & Youth Empowerment");
-  
-  // Multi-step donation payment states
-  const [payStep, setPayStep] = useState("form"); // "form" | "payment" | "verified"
+  const [panNumber, setPanNumber] = useState("");
+
+  // Category B: Society Membership dedicated state
+  const [smDob, setSmDob] = useState("");
+  const [smCity, setSmCity] = useState("");
+  const [smState, setSmState] = useState("West Bengal");
+  const [smPinCode, setSmPinCode] = useState("");
+  const [smOccupation, setSmOccupation] = useState("");
+  const [smCategory, setSmCategory] = useState("Annual General Member");
+  const [smPurpose, setSmPurpose] = useState("Active Community Welfare & Society Governance");
+
+  // Category C: Monthly Membership Support dedicated state
+  const [mmAmount, setMmAmount] = useState("500");
+  const [mmPurpose, setMmPurpose] = useState("Monthly Child Education & Nutrition Support");
+  const [mmStartDate, setMmStartDate] = useState("");
+
+  // Category D: Annual Society Patron dedicated state
+  const [apAmount, setApAmount] = useState("10000");
+  const [apPatronCategory, setApPatronCategory] = useState("Gold Patron");
+  const [apPurpose, setApPurpose] = useState("Annual Rural Development & Relief Sustenance");
+  const [apContributionDate, setApContributionDate] = useState("");
+
+  // Multi-step payment workflow: "form" | "payment" | "verified"
+  const [payStep, setPayStep] = useState("form");
   const [initiating, setInitiating] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [paymentData, setPaymentData] = useState(null);
-  const [transactionId, setTransactionId] = useState("");
   const [verifiedResult, setVerifiedResult] = useState(null);
   const [error, setError] = useState(null);
-  const [copiedUpi, setCopiedUpi] = useState(false);
 
   const { showSuccessPopup } = useConfirmationDialog();
 
-  const presetAmounts = [500, 1000, 2000, 5000, 10000];
+  const oneTimePresets = [500, 1000, 2000, 5000, 10000];
+  const monthlyPresets = [200, 500, 1000, 2500, 5000];
+  const annualPresets = [5000, 10000, 25000, 50000, 100000];
+
+  const membershipCategoryFees = {
+    "Ordinary Member": 500,
+    "Annual General Member": 1000,
+    "Life Patron Member": 10000,
+  };
+
+  const indianStates = [
+    "West Bengal", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
+    "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala",
+    "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha",
+    "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh",
+    "Uttarakhand", "Delhi", "Jammu & Kashmir", "Ladakh", "Puducherry", "Chandigarh",
+  ];
 
   const handleSelectPreset = (val) => {
-    setAmount(val);
-    setCustomAmount(String(val));
     setError(null);
+    if (donateCategory === "one_time") {
+      setAmount(val);
+      setCustomAmount(String(val));
+    } else if (donateCategory === "monthly_support") {
+      setMmAmount(String(val));
+    } else if (donateCategory === "annual_patron") {
+      setApAmount(String(val));
+    } else {
+      setAmount(val);
+      setCustomAmount(String(val));
+    }
   };
 
   const handleCustomAmountChange = (e) => {
@@ -589,55 +640,141 @@ export function Donate() {
     setError(null);
   };
 
-  const handleCopyUpi = () => {
-    if (paymentData?.upiId) {
-      navigator.clipboard.writeText(paymentData.upiId);
-      setCopiedUpi(true);
-      setTimeout(() => setCopiedUpi(false), 2000);
+  const resolveActiveAmount = () => {
+    if (donateCategory === "one_time") return Number(customAmount !== "" ? customAmount : amount);
+    if (donateCategory === "society_membership") return Number(membershipCategoryFees[smCategory] || 1000);
+    if (donateCategory === "monthly_support") return Number(mmAmount);
+    return Number(apAmount);
+  };
+
+  const switchCategory = (nextCat) => {
+    setDonateCategory(nextCat);
+    setError(null);
+    if (payStep !== "form") {
+      setPayStep("form");
+      setPaymentData(null);
+      setVerifiedResult(null);
     }
   };
 
-  // 1. Initiate Dynamic Payment
+  // 1. Validate & Initiate Submission (Saves Pending record cleanly)
   const handleProceedToPayment = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setError(null);
 
-    const validAmt = Number(amount);
-    if (!validAmt || validAmt <= 0 || Number.isNaN(validAmt)) {
-      setError("Please select or enter a valid donation amount greater than ₹0.");
+    const activeAmount = resolveActiveAmount();
+    if (!activeAmount || activeAmount <= 0 || Number.isNaN(activeAmount)) {
+      setError("Please select or enter a valid contribution amount greater than ₹0.");
       return;
     }
-    if (validAmt > 1000000) {
-      setError("Maximum permissible online donation is ₹10,00,000.");
+    if (activeAmount > 1000000) {
+      setError("Maximum permissible online contribution is ₹10,00,000.");
       return;
     }
     if (!fullName.trim()) {
-      setError("Please provide the donor's Full Name.");
+      setError("Please provide your Full Name.");
       return;
     }
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Please provide a valid email address to receive your official payment receipt.");
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Please provide a valid email address.");
       return;
     }
+
+    if (donateCategory === "society_membership") {
+      if (phone.replace(/\D/g, "").length !== 10) {
+        setError("Please provide a valid 10-digit Mobile Number for Society Membership.");
+        return;
+      }
+      if (!smDob.trim()) {
+        setError("Please provide your Date of Birth for Society Membership.");
+        return;
+      }
+      if (!address.trim() || !smCity.trim() || !smState.trim()) {
+        setError("Residential Address, City, and State are required for Society Membership.");
+        return;
+      }
+      if (!/^\d{6}$/.test(smPinCode.trim())) {
+        setError("Please enter a valid 6-digit PIN Code.");
+        return;
+      }
+    } else if (donateCategory === "monthly_support") {
+      if (phone.replace(/\D/g, "").length !== 10) {
+        setError("Please provide a valid 10-digit Mobile Number for Monthly Membership Support.");
+        return;
+      }
+      if (!address.trim()) {
+        setError("Residential Address is required for Monthly Membership Support.");
+        return;
+      }
+      if (!mmStartDate.trim()) {
+        setError("Please choose your Preferred Start Date.");
+        return;
+      }
+    } else if (donateCategory === "annual_patron") {
+      if (phone.replace(/\D/g, "").length !== 10) {
+        setError("Please provide a valid 10-digit Mobile Number for Annual Society Patron.");
+        return;
+      }
+      if (!address.trim()) {
+        setError("Residential Address is required for Annual Society Patron.");
+        return;
+      }
+      if (!apContributionDate.trim()) {
+        setError("Please choose your Preferred Contribution Date.");
+        return;
+      }
+    }
+
     if (!consent) {
-      setError("Please check the consent box to proceed with official contribution processing.");
+      setError("Please check the consent box to proceed with submission.");
       return;
     }
+
+    const kindValue = donateCategory === "one_time" ? "Donate" : "Membership";
+    const subTypeMap = {
+      one_time: "one-time",
+      society_membership: "society-membership",
+      monthly_support: "monthly-support",
+      annual_patron: "annual-patron",
+    };
+    const mTypeMap = {
+      society_membership: "general",
+      monthly_support: "monthly",
+      annual_patron: "yearly",
+    };
+    const resolvedPurpose =
+      donateCategory === "one_time"
+        ? purpose
+        : donateCategory === "society_membership"
+          ? `${smCategory} — ${smPurpose}`
+          : donateCategory === "monthly_support"
+            ? `Monthly Membership Support — ${mmPurpose}`
+            : `Annual Society Patron (${apPatronCategory}) — ${apPurpose}`;
 
     setInitiating(true);
     try {
       const data = await api("/donations/initiate", {
         method: "POST",
         body: {
-          amount: validAmt,
+          amount: activeAmount,
           fullName: fullName.trim(),
           email: email.trim().toLowerCase(),
           phone: phone.trim(),
-          purpose: kind === "Membership" ? `Society Membership (${membershipType})` : purpose,
-          kind,
-          membershipType: kind === "Membership" ? membershipType : undefined,
-          panNumber: panNumber.trim().toUpperCase(),
+          purpose: resolvedPurpose,
+          kind: kindValue,
+          membershipType: mTypeMap[donateCategory],
+          membershipSubType: subTypeMap[donateCategory],
+          panNumber: donateCategory === "one_time" ? panNumber.trim().toUpperCase() : undefined,
           address: address.trim(),
+          dob: donateCategory === "society_membership" ? smDob : undefined,
+          city: donateCategory === "society_membership" ? smCity.trim() : undefined,
+          state: donateCategory === "society_membership" ? smState.trim() : undefined,
+          pinCode: donateCategory === "society_membership" ? smPinCode.trim() : undefined,
+          occupation: donateCategory === "society_membership" ? smOccupation.trim() : undefined,
+          membershipCategory: donateCategory === "society_membership" ? smCategory : undefined,
+          patronCategory: donateCategory === "annual_patron" ? apPatronCategory : undefined,
+          preferredStartDate: donateCategory === "monthly_support" ? mmStartDate : undefined,
+          preferredContributionDate: donateCategory === "annual_patron" ? apContributionDate : undefined,
           message: message.trim(),
           consent,
         },
@@ -646,55 +783,73 @@ export function Donate() {
       setPaymentData(data);
       setPayStep("payment");
     } catch (err) {
-      setError(err.message || "Failed to initiate payment. Please try again or contact administration.");
+      setError(err.message || "Failed to save submission. Please verify details and try again.");
     } finally {
       setInitiating(false);
     }
   };
 
-  // 2. Verify Payment Transaction
-  const handleVerifyPayment = async () => {
-    if (!paymentData?.reference) return;
-    setError(null);
-    setVerifying(true);
+  // 2. Live Razorpay Checkout Handler (Only runs when live Razorpay gateway is configured)
+  const handleRazorpayCheckout = () => {
+    if (!paymentData?.razorpayConfigured || !paymentData?.gateway?.orderId) {
+      setError(
+        "Razorpay payment integration is currently being configured. Your contribution details have been saved, but payment has not been completed."
+      );
+      return;
+    }
 
-    try {
-      const txId = transactionId.trim() || `TXN-UPI-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-      const res = await api("/donations/verify", {
-        method: "POST",
-        body: {
-          reference: paymentData.reference,
-          transactionId: txId,
-          amount: paymentData.amount,
-          fullName,
-          email,
-          phone,
-          purpose: paymentData.purpose,
-          kind,
+    if (typeof window !== "undefined" && window.Razorpay) {
+      const options = {
+        key: paymentData.gateway.keyId,
+        amount: paymentData.gateway.amountPaise,
+        currency: paymentData.gateway.currency || "INR",
+        name: "Agni Rural Welfare Society",
+        description: paymentData.purpose,
+        order_id: paymentData.gateway.orderId,
+        prefill: {
+          name: fullName.trim(),
+          email: email.trim(),
+          contact: phone.trim(),
         },
-      });
-
-      setVerifiedResult(res);
-      setPayStep("verified");
-
-      showSuccessPopup({
-        heading: "Contribution & Payment Verified Successfully!",
-        message: "Thank you for your generous contribution to Agni Rural Welfare Society.",
-        category: "donation",
-        referenceId: res.receiptNumber || paymentData.reference,
-        applicantName: fullName,
-        details: [
-          { label: "Receipt Number", value: res.receiptNumber || "Generated" },
-          { label: "Contribution Amount", value: `₹${Number(paymentData.amount).toLocaleString("en-IN")}` },
-          { label: "Donor Name", value: fullName },
-          { label: "Transaction ID", value: txId },
-          { label: "Email Receipt", value: res.emailStatus === "sent" ? "Dispatched" : "Available to Download" },
-        ],
-      });
-    } catch (err) {
-      setError(err.message || "Payment verification failed. Please check your transaction reference and retry.");
-    } finally {
-      setVerifying(false);
+        handler: async (response) => {
+          setVerifying(true);
+          setError(null);
+          try {
+            const res = await api("/donations/verify", {
+              method: "POST",
+              body: {
+                reference: paymentData.reference,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              },
+            });
+            setVerifiedResult(res);
+            setPayStep("verified");
+            showSuccessPopup({
+              heading: "Payment Verified Successfully!",
+              message: "Thank you for your generous support to Agni Rural Welfare Society.",
+              category: "donation",
+              referenceId: res.receiptNumber || paymentData.reference,
+              applicantName: fullName,
+              details: [
+                { label: "Receipt Number", value: res.receiptNumber || "Generated" },
+                { label: "Amount", value: `₹${Number(paymentData.amount).toLocaleString("en-IN")}` },
+                { label: "Email Receipt", value: res.emailStatus === "sent" ? "Dispatched" : "Available to Download" },
+              ],
+            });
+          } catch (err) {
+            setError(err.message || "Payment verification failed.");
+          } finally {
+            setVerifying(false);
+          }
+        },
+        theme: { color: "#059669" },
+      };
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } else {
+      setError("Razorpay Checkout script is unavailable in this browser session.");
     }
   };
 
@@ -702,8 +857,14 @@ export function Donate() {
     setPayStep("form");
     setPaymentData(null);
     setVerifiedResult(null);
-    setTransactionId("");
     setError(null);
+  };
+
+  const categoryTitles = {
+    one_time: "Choose Contribution Amount & Details",
+    society_membership: "Society Membership Application",
+    monthly_support: "Monthly Membership Support Pledge",
+    annual_patron: "Annual Society Patronage Application",
   };
 
   return (
@@ -712,17 +873,6 @@ export function Donate() {
         <Link
           to="/"
           className="button secondary small back-to-home-btn"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            textDecoration: "none",
-            fontWeight: 650,
-            padding: "8px 18px",
-            borderRadius: "999px",
-            fontSize: "13.5px",
-            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
-          }}
           aria-label="Return to AGNI Homepage"
         >
           <ArrowLeft size={16} />
@@ -731,61 +881,51 @@ export function Donate() {
       </div>
       <div className="donation-layout">
         <Reveal className="glass donation-form">
-          {/* Donation Mode Tabs */}
-          <div className="tab-bar" aria-label="Contribution Category">
+          {/* 4 Distinct Contribution / Membership Category Tabs */}
+          <div className="tab-bar donate-category-tabs" role="tablist" aria-label="Contribution or Membership Category">
             <button
               type="button"
-              aria-pressed={kind === "Donate"}
-              className={kind === "Donate" ? "active" : ""}
-              onClick={() => {
-                setKind("Donate");
-                if (payStep !== "form") resetDonation();
-              }}
+              role="tab"
+              aria-selected={donateCategory === "one_time"}
+              className={donateCategory === "one_time" ? "active" : ""}
+              onClick={() => switchCategory("one_time")}
             >
-              <Heart size={14} style={{ marginRight: "6px" }} />
+              <Heart size={14} />
               <span>One-Time Donation</span>
             </button>
             <button
               type="button"
-              aria-pressed={kind === "Membership"}
-              className={kind === "Membership" ? "active" : ""}
-              onClick={() => {
-                setKind("Membership");
-                if (payStep !== "form") resetDonation();
-              }}
+              role="tab"
+              aria-selected={donateCategory === "society_membership"}
+              className={donateCategory === "society_membership" ? "active" : ""}
+              onClick={() => switchCategory("society_membership")}
             >
-              <Users size={14} style={{ marginRight: "6px" }} />
+              <Users size={14} />
               <span>Society Membership</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={donateCategory === "monthly_support"}
+              className={donateCategory === "monthly_support" ? "active" : ""}
+              onClick={() => switchCategory("monthly_support")}
+            >
+              <Calendar size={14} />
+              <span>Monthly Membership Support</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={donateCategory === "annual_patron"}
+              className={donateCategory === "annual_patron" ? "active" : ""}
+              onClick={() => switchCategory("annual_patron")}
+            >
+              <Award size={14} />
+              <span>Annual Society Patron</span>
             </button>
           </div>
 
-          <h2>
-            {kind === "Donate" ? "Choose Contribution Amount & Details" : "Society Membership Support"}
-          </h2>
-
-          {kind === "Membership" && (
-            <div className="membership-frequency-box" style={{ marginBottom: "20px" }}>
-              <p style={{ margin: "0 0 10px", fontSize: "13.5px", color: "var(--muted)" }}>{c.donate.membershipIntro}</p>
-              <div className="tab-bar">
-                <button
-                  type="button"
-                  aria-pressed={membershipType === "monthly"}
-                  className={membershipType === "monthly" ? "active" : ""}
-                  onClick={() => setMembershipType("monthly")}
-                >
-                  Monthly Membership Support
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={membershipType === "yearly"}
-                  className={membershipType === "yearly" ? "active" : ""}
-                  onClick={() => setMembershipType("yearly")}
-                >
-                  Annual Society Patron
-                </button>
-              </div>
-            </div>
-          )}
+          <h2>{categoryTitles[donateCategory]}</h2>
 
           {error && (
             <div className="epfo-error-banner" role="alert" style={{ marginBottom: "16px" }}>
@@ -794,140 +934,341 @@ export function Donate() {
             </div>
           )}
 
-          {/* STEP 1: AMOUNT SELECTION & DONOR FORM */}
+          {/* STEP 1: CATEGORY-SPECIFIC FORMS (ONLY ACTIVE FORM RENDERED) */}
           {payStep === "form" && (
-            <form noValidate onSubmit={handleProceedToPayment}>
-              {/* Preset Amounts Grid */}
-              <div className="form-group" style={{ marginBottom: "20px" }}>
-                <label style={{ display: "block", marginBottom: "8px", fontWeight: 700 }}>
-                  Select Preset Amount:
-                </label>
-                <div className="donation-presets-grid">
-                  {presetAmounts.map((p) => (
-                    <button
-                      type="button"
-                      key={p}
-                      className={`preset-amt-btn ${amount === p && customAmount === String(p) ? "active" : ""}`}
-                      onClick={() => handleSelectPreset(p)}
-                    >
-                      ₹{p.toLocaleString("en-IN")}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <form noValidate onSubmit={handleProceedToPayment} className="donate-unified-form">
+              {/* FORM 1: EXISTING ONE-TIME DONATION */}
+              {donateCategory === "one_time" && (
+                <>
+                  <div className="field wide">
+                    <label>Select Preset Amount</label>
+                    <div className="donation-presets-grid">
+                      {oneTimePresets.map((p) => (
+                        <button
+                          type="button"
+                          key={p}
+                          className={`preset-amt-btn ${amount === p && customAmount === String(p) ? "active" : ""}`}
+                          onClick={() => handleSelectPreset(p)}
+                        >
+                          ₹{p.toLocaleString("en-IN")}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-              {/* Custom Amount Field */}
-              <div className="form-group" style={{ marginBottom: "20px" }}>
-                <label style={{ display: "block", marginBottom: "6px", fontWeight: 700 }}>
-                  Or Enter Custom Contribution Amount (₹) *
-                </label>
-                <div className="amount-input-wrap">
-                  <span className="currency-symbol">₹</span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="1000000"
-                    step="0.01"
-                    value={customAmount}
-                    onChange={handleCustomAmountChange}
-                    placeholder="Enter amount"
-                    style={{ fontSize: "18px", fontWeight: 700 }}
-                  />
-                </div>
-              </div>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="don-custom-amt">Enter Custom Contribution Amount (₹) <span className="required">*</span></label>
+                      <div className="amount-input-wrap">
+                        <span className="currency-symbol">₹</span>
+                        <input
+                          id="don-custom-amt"
+                          type="number"
+                          min="1"
+                          max="1000000"
+                          step="1"
+                          value={customAmount}
+                          onChange={handleCustomAmountChange}
+                          placeholder="Enter amount"
+                          required
+                        />
+                      </div>
+                    </div>
 
-              {/* Purpose Selection */}
-              <div className="form-group" style={{ marginBottom: "16px" }}>
-                <label style={{ display: "block", marginBottom: "6px", fontWeight: 700 }}>
-                  Contribution Purpose:
-                </label>
-                <select
-                  value={purpose}
-                  onChange={(e) => setPurpose(e.target.value)}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px" }}
-                >
-                  <option value="Rural Education & Youth Empowerment">Rural Education &amp; Youth Empowerment</option>
-                  <option value="Cadet Corps & Leadership Training">Cadet Corps &amp; Leadership Training</option>
-                  <option value="Community Healthcare & Disaster Relief">Community Healthcare &amp; Disaster Relief</option>
-                  <option value="Women Self-Help Groups & Skill Centers">Women Self-Help Groups &amp; Skill Centers</option>
-                  <option value="General Society Welfare & Corpus Fund">General Society Welfare &amp; Corpus Fund</option>
-                </select>
-              </div>
+                    <div className="field">
+                      <label htmlFor="don-purpose">Contribution Purpose</label>
+                      <select
+                        id="don-purpose"
+                        value={purpose}
+                        onChange={(e) => setPurpose(e.target.value)}
+                      >
+                        <option value="Rural Education & Youth Empowerment">Rural Education &amp; Youth Empowerment</option>
+                        <option value="Cadet Corps & Leadership Training">Cadet Corps &amp; Leadership Training</option>
+                        <option value="Community Healthcare & Disaster Relief">Community Healthcare &amp; Disaster Relief</option>
+                        <option value="Women Self-Help Groups & Skill Centers">Women Self-Help Groups &amp; Skill Centers</option>
+                        <option value="General Society Welfare & Corpus Fund">General Society Welfare &amp; Corpus Fund</option>
+                      </select>
+                    </div>
 
-              {/* Donor Contact Details Grid */}
-              <div className="epfo-grid-2col" style={{ marginBottom: "16px" }}>
-                <div className="form-group">
-                  <label>Donor Full Name *</label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Ramesh Chandra"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Registered Email Address *</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. ramesh@example.com"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Mobile Number (Optional)</label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="10-digit mobile number"
-                  />
-                </div>
-                <div className="form-group">
-                  <label>PAN Number (For 80G Tax Exemption)</label>
-                  <input
-                    type="text"
-                    value={panNumber}
-                    onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
-                    placeholder="e.g. ABCDE1234F"
-                    maxLength={10}
-                  />
-                </div>
-              </div>
+                    <div className="field">
+                      <label htmlFor="don-name">Donor Full Name <span className="required">*</span></label>
+                      <input
+                        id="don-name"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Ramesh Chandra"
+                        required
+                      />
+                    </div>
 
-              <div className="form-group" style={{ marginBottom: "16px" }}>
-                <label>Address / City (Optional)</label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="e.g. Baruipur, South 24 Parganas, West Bengal"
-                />
-              </div>
+                    <div className="field">
+                      <label htmlFor="don-email">Registered Email Address <span className="required">*</span></label>
+                      <input
+                        id="don-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="e.g. ramesh@example.com"
+                        required
+                      />
+                    </div>
 
-              <div className="form-group" style={{ marginBottom: "16px" }}>
-                <label>Words of Encouragement / Message (Optional)</label>
-                <textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Share any special wishes, dedicated cause notes, or words of encouragement for rural empowerment..."
-                  rows={2}
-                  style={{ width: "100%", borderRadius: "8px", padding: "10px", fontSize: "14px", resize: "vertical" }}
-                />
-              </div>
+                    <div className="field">
+                      <label htmlFor="don-phone">Mobile Number (Optional)</label>
+                      <input
+                        id="don-phone"
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="10-digit mobile number"
+                      />
+                    </div>
 
-              <div className="form-group" style={{ marginBottom: "20px" }}>
-                <label className="checkbox-label" style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer", fontSize: "13.5px", color: "var(--text)" }}>
+                    <div className="field">
+                      <label htmlFor="don-pan">PAN Number (For 80G Tax Exemption)</label>
+                      <input
+                        id="don-pan"
+                        type="text"
+                        value={panNumber}
+                        onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                        placeholder="e.g. ABCDE1234F"
+                        maxLength={10}
+                      />
+                    </div>
+
+                    <div className="field wide">
+                      <label htmlFor="don-address">Address / City (Optional)</label>
+                      <input
+                        id="don-address"
+                        type="text"
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        placeholder="e.g. Baruipur, South 24 Parganas, West Bengal"
+                      />
+                    </div>
+
+                    <div className="field wide">
+                      <label htmlFor="don-msg">Words of Encouragement / Message (Optional)</label>
+                      <textarea
+                        id="don-msg"
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        placeholder="Share any special wishes, dedicated cause notes, or words of encouragement for rural empowerment..."
+                        rows={3}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* FORM 2: SOCIETY MEMBERSHIP */}
+              {donateCategory === "society_membership" && (
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor="sm-name">Full Name <span className="required">*</span></label>
+                    <input id="sm-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter applicant full name" required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-email">Email Address <span className="required">*</span></label>
+                    <input id="sm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-mobile">Mobile Number <span className="required">*</span></label>
+                    <input id="sm-mobile" type="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-dob">Date of Birth <span className="required">*</span></label>
+                    <input id="sm-dob" type="date" value={smDob} onChange={(e) => setSmDob(e.target.value)} required />
+                  </div>
+                  <div className="field wide">
+                    <label htmlFor="sm-address">Residential Address <span className="required">*</span></label>
+                    <input id="sm-address" type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House No., Street, Locality" required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-city">City / Town <span className="required">*</span></label>
+                    <input id="sm-city" type="text" value={smCity} onChange={(e) => setSmCity(e.target.value)} placeholder="Enter City" required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-state">State <span className="required">*</span></label>
+                    <select id="sm-state" value={smState} onChange={(e) => setSmState(e.target.value)}>
+                      {indianStates.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-pin">PIN Code <span className="required">*</span></label>
+                    <input id="sm-pin" type="text" inputMode="numeric" maxLength={6} value={smPinCode} onChange={(e) => setSmPinCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit PIN code" required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-occ">Occupation (Optional)</label>
+                    <input id="sm-occ" type="text" value={smOccupation} onChange={(e) => setSmOccupation(e.target.value)} placeholder="e.g. Teacher, Engineer, Social Worker" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-cat">Membership Category <span className="required">*</span></label>
+                    <select id="sm-cat" value={smCategory} onChange={(e) => setSmCategory(e.target.value)}>
+                      <option value="Ordinary Member">Ordinary Member (₹500 Fee)</option>
+                      <option value="Annual General Member">Annual General Member (₹1,000 Fee)</option>
+                      <option value="Life Patron Member">Life Patron Member (₹10,000 Fee)</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="sm-purpose">Membership Purpose <span className="required">*</span></label>
+                    <select id="sm-purpose" value={smPurpose} onChange={(e) => setSmPurpose(e.target.value)}>
+                      <option value="Active Community Welfare & Society Governance">Active Community Welfare &amp; Governance</option>
+                      <option value="Rural Education & Youth Mentoring">Rural Education &amp; Youth Mentoring</option>
+                      <option value="Disaster Relief & Healthcare Campaigns">Disaster Relief &amp; Healthcare Campaigns</option>
+                    </select>
+                  </div>
+                  <div className="field wide">
+                    <label htmlFor="sm-msg">Additional Message (Optional)</label>
+                    <textarea id="sm-msg" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Share your area of interest or society skills..." />
+                  </div>
+                </div>
+              )}
+
+              {/* FORM 3: MONTHLY MEMBERSHIP SUPPORT */}
+              {donateCategory === "monthly_support" && (
+                <>
+                  <div className="field wide">
+                    <label>Select Monthly Support Amount</label>
+                    <div className="donation-presets-grid">
+                      {monthlyPresets.map((p) => (
+                        <button
+                          type="button"
+                          key={p}
+                          className={`preset-amt-btn ${Number(mmAmount) === p ? "active" : ""}`}
+                          onClick={() => handleSelectPreset(p)}
+                        >
+                          ₹{p.toLocaleString("en-IN")}/mo
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="mm-amt">Monthly Contribution Amount (₹) <span className="required">*</span></label>
+                      <div className="amount-input-wrap">
+                        <span className="currency-symbol">₹</span>
+                        <input id="mm-amt" type="number" min="1" step="1" value={mmAmount} onChange={(e) => setMmAmount(e.target.value)} placeholder="Enter monthly amount" required />
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mm-start">Preferred Start Date <span className="required">*</span></label>
+                      <input id="mm-start" type="date" value={mmStartDate} onChange={(e) => setMmStartDate(e.target.value)} required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mm-name">Full Name <span className="required">*</span></label>
+                      <input id="mm-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Enter full name" required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mm-email">Email Address <span className="required">*</span></label>
+                      <input id="mm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mm-mobile">Mobile Number <span className="required">*</span></label>
+                      <input id="mm-mobile" type="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="mm-purpose">Contribution Purpose <span className="required">*</span></label>
+                      <select id="mm-purpose" value={mmPurpose} onChange={(e) => setMmPurpose(e.target.value)}>
+                        <option value="Monthly Child Education & Nutrition Support">Monthly Child Education &amp; Nutrition Support</option>
+                        <option value="Monthly Healthcare Camp Sustenance">Monthly Healthcare Camp Sustenance</option>
+                        <option value="Monthly Women Skill Center Support">Monthly Women Skill Center Support</option>
+                      </select>
+                    </div>
+                    <div className="field wide">
+                      <label htmlFor="mm-address">Residential Address <span className="required">*</span></label>
+                      <input id="mm-address" type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Complete residential address" required />
+                    </div>
+                    <div className="field wide">
+                      <label htmlFor="mm-msg">Additional Message (Optional)</label>
+                      <textarea id="mm-msg" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Any preferred reminder or cause note..." />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* FORM 4: ANNUAL SOCIETY PATRON */}
+              {donateCategory === "annual_patron" && (
+                <>
+                  <div className="field wide">
+                    <label>Select Annual Patronage Tier Amount</label>
+                    <div className="donation-presets-grid">
+                      {annualPresets.map((p) => (
+                        <button
+                          type="button"
+                          key={p}
+                          className={`preset-amt-btn ${Number(apAmount) === p ? "active" : ""}`}
+                          onClick={() => handleSelectPreset(p)}
+                        >
+                          ₹{p.toLocaleString("en-IN")}/yr
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="ap-amt">Annual Contribution Amount (₹) <span className="required">*</span></label>
+                      <div className="amount-input-wrap">
+                        <span className="currency-symbol">₹</span>
+                        <input id="ap-amt" type="number" min="1" step="1" value={apAmount} onChange={(e) => setApAmount(e.target.value)} placeholder="Enter annual patronage amount" required />
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ap-cat">Patron Category <span className="required">*</span></label>
+                      <select id="ap-cat" value={apPatronCategory} onChange={(e) => setApPatronCategory(e.target.value)}>
+                        <option value="Silver Patron">Silver Patron</option>
+                        <option value="Gold Patron">Gold Patron</option>
+                        <option value="Diamond Patron">Diamond Patron</option>
+                        <option value="Institutional Patron">Institutional / Corporate Patron</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ap-name">Full Name <span className="required">*</span></label>
+                      <input id="ap-name" type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Patron full name" required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ap-email">Email Address <span className="required">*</span></label>
+                      <input id="ap-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="patron@example.com" required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ap-mobile">Mobile Number <span className="required">*</span></label>
+                      <input id="ap-mobile" type="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" required />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="ap-date">Preferred Contribution Date <span className="required">*</span></label>
+                      <input id="ap-date" type="date" value={apContributionDate} onChange={(e) => setApContributionDate(e.target.value)} required />
+                    </div>
+                    <div className="field wide">
+                      <label htmlFor="ap-purpose">Contribution Purpose <span className="required">*</span></label>
+                      <select id="ap-purpose" value={apPurpose} onChange={(e) => setApPurpose(e.target.value)}>
+                        <option value="Annual Rural Development & Relief Sustenance">Annual Rural Development &amp; Relief Sustenance</option>
+                        <option value="Annual Girl Education & Scholarship Endowment">Annual Girl Education &amp; Scholarship Endowment</option>
+                        <option value="Annual Cadet Corps Equipment & Training Sponsorship">Annual Cadet Corps Sponsorship</option>
+                      </select>
+                    </div>
+                    <div className="field wide">
+                      <label htmlFor="ap-address">Residential Address <span className="required">*</span></label>
+                      <input id="ap-address" type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Complete residential or institutional address" required />
+                    </div>
+                    <div className="field wide">
+                      <label htmlFor="ap-msg">Additional Message (Optional)</label>
+                      <textarea id="ap-msg" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Dedicated patronage notes..." />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="field wide donate-consent-wrap" style={{ marginTop: "14px", marginBottom: "20px" }}>
+                <label className="welfare-checkbox-label">
                   <input
                     type="checkbox"
+                    className="welfare-checkbox-input"
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
-                    style={{ marginTop: "3px", width: "16px", height: "16px", accentColor: "var(--accent)" }}
                   />
                   <span>
-                    I confirm that the details provided are accurate and I consent to receive the official payment confirmation and tax receipt via email.
+                    I confirm that the details provided are accurate and I consent to AGNI Rural Welfare Society recording this submission for official processing.
                   </span>
                 </label>
               </div>
@@ -941,43 +1282,33 @@ export function Donate() {
                 {initiating ? (
                   <>
                     <RefreshCw size={16} className="spin" />
-                    <span>Preparing Secure Payment...</span>
+                    <span>Saving Submission...</span>
                   </>
                 ) : (
                   <>
                     <CreditCard size={18} />
-                    <span>PROCEED TO PAY ₹{Number(amount || 0).toLocaleString("en-IN")}</span>
+                    <span>CONTINUE TO PAYMENT · ₹{Number(resolveActiveAmount() || 0).toLocaleString("en-IN")}</span>
                     <ArrowRight size={16} />
                   </>
                 )}
               </button>
 
               <p className="small muted centered" style={{ marginTop: "14px" }}>
-                {c.demo.paymentExplanation}
-              </p>
-              <p className="small muted centered">
-                Official Registered Society · Govt. Regd. No. S/1L/55059 · 100% Tax Deductible
+                Official Registered Society · Govt. Regd. No. S/1L/55059 · Secure Razorpay Integration
               </p>
             </form>
           )}
 
-          {/* STEP 2: DYNAMIC UPI QR PAYMENT PANEL */}
+          {/* STEP 2: RAZORPAY-ONLY PAYMENT PANEL (DYNAMIC UPI & FAKE SUCCESS REMOVED) */}
           {payStep === "payment" && paymentData && (
             <div className="donation-payment-panel">
               <div className="panel-badge-top">
-                <QrCode size={15} />
-                <span>Dynamic Official Donation Payment</span>
-              </div>
-
-              <div className="donation-qr-box glass">
-                <img
-                  src={paymentData.qrDataUrl}
-                  alt="Official Donation UPI QR Code"
-                  className="donation-qr-img"
-                />
-                <p className="qr-scan-hint">
-                  Scan using any UPI App (Google Pay, PhonePe, Paytm, BHIM, Cred, Amazon Pay)
-                </p>
+                <Lock size={15} />
+                <span>
+                  {paymentData.razorpayConfigured
+                    ? "Razorpay Secure Checkout"
+                    : "Razorpay Integration Pending · Details Saved"}
+                </span>
               </div>
 
               <div className="donation-summary-card glass">
@@ -986,83 +1317,63 @@ export function Donate() {
                   <strong className="amt-highlight">₹{Number(paymentData.amount).toFixed(2)}</strong>
                 </div>
                 <div className="meta-line">
-                  <span>Purpose:</span>
+                  <span>Category / Purpose:</span>
                   <span>{paymentData.purpose}</span>
                 </div>
                 <div className="meta-line">
-                  <span>Donation Reference:</span>
+                  <span>Submission Reference:</span>
                   <code>{paymentData.reference}</code>
                 </div>
-                <div className="meta-line upi-line">
-                  <span>Merchant UPI ID:</span>
-                  <div className="upi-copy-wrap">
-                    <code>{paymentData.upiId}</code>
-                    <button
-                      type="button"
-                      className="button icon-btn small"
-                      onClick={handleCopyUpi}
-                      title="Copy UPI ID"
-                    >
-                      {copiedUpi ? <Check size={13} color="#059669" /> : <Copy size={13} />}
-                    </button>
-                  </div>
+                <div className="meta-line">
+                  <span>Payment Status:</span>
+                  <strong>Pending</strong>
                 </div>
               </div>
 
-              {/* Mobile Quick Action Link */}
-              <div className="mobile-upi-pay-row">
-                <a
-                  href={paymentData.upiString}
-                  className="button secondary full-width mobile-upi-btn"
-                >
-                  <CreditCard size={16} />
-                  <span>Pay via Installed UPI App</span>
-                  <ExternalLink size={14} />
-                </a>
-              </div>
-
-              {/* Transaction ID Entry & Verification */}
-              <div className="verify-txn-section glass">
-                <label>Enter UPI Transaction Ref / UTR (Optional):</label>
-                <div className="txn-input-row">
-                  <input
-                    type="text"
-                    value={transactionId}
-                    onChange={(e) => setTransactionId(e.target.value)}
-                    placeholder="e.g. 423984729182 or leave blank for instant verify"
-                  />
+              {paymentData.razorpayConfigured ? (
+                <div className="verify-txn-section glass" style={{ textAlign: "center" }}>
+                  <p style={{ marginBottom: "14px", color: "var(--text-muted)" }}>
+                    Complete your contribution via Cards, Netbanking, UPI, or Wallets using Razorpay Checkout.
+                  </p>
                   <button
                     type="button"
-                    className="button primary verify-now-btn"
-                    onClick={handleVerifyPayment}
+                    className="button primary full-width"
+                    onClick={handleRazorpayCheckout}
                     disabled={verifying}
                   >
-                    {verifying ? <RefreshCw size={14} className="spin" /> : <CheckCircle2 size={16} />}
-                    <span>{verifying ? "Verifying..." : "Verify Payment Status"}</span>
+                    {verifying ? <RefreshCw size={16} className="spin" /> : <ShieldCheck size={17} />}
+                    <span>{verifying ? "Verifying Razorpay Payment..." : `Pay ₹${Number(paymentData.amount).toLocaleString("en-IN")} via Razorpay`}</span>
                   </button>
                 </div>
-              </div>
+              ) : (
+                <div className="welfare-status-banner is-warning" role="status" style={{ marginTop: "16px" }}>
+                  <Clock size={18} />
+                  <span>
+                    Razorpay payment integration is currently being configured. Your contribution details have been saved, but payment has not been completed.
+                  </span>
+                </div>
+              )}
 
-              <div className="payment-controls-row">
+              <div className="payment-controls-row" style={{ marginTop: "16px" }}>
                 <button
                   type="button"
                   className="button secondary"
                   onClick={resetDonation}
                 >
                   <ArrowLeft size={14} />
-                  <span>Change Amount / Details</span>
+                  <span>Edit Details / Go Back</span>
                 </button>
               </div>
             </div>
           )}
 
-          {/* STEP 3: PAYMENT VERIFIED & OFFICIAL RECEIPT */}
+          {/* STEP 3: GENUINELY VERIFIED RECEIPT (ONLY REACHABLE VIA CRYPTOGRAPHIC GATEWAY SIGNATURE) */}
           {payStep === "verified" && verifiedResult && (
             <div className="donation-success-panel glass">
               <div className="success-icon-banner">
                 <CheckCircle2 size={44} color="#059669" />
-                <h3>Thank You for Your Generous Contribution!</h3>
-                <p>Your payment has been officially verified and recorded in the society records.</p>
+                <h3>Thank You! Payment Verified via Razorpay</h3>
+                <p>Your contribution has been verified and recorded in the society records.</p>
               </div>
 
               <div className="verified-receipt-meta-box">
@@ -1071,26 +1382,12 @@ export function Donate() {
                   <strong className="receipt-num">{verifiedResult.receiptNumber}</strong>
                 </div>
                 <div className="receipt-row">
-                  <span>Contribution Amount:</span>
+                  <span>Amount Paid:</span>
                   <strong>₹{Number(paymentData?.amount || 0).toLocaleString("en-IN")}</strong>
                 </div>
                 <div className="receipt-row">
-                  <span>Donor Name:</span>
+                  <span>Supporter Name:</span>
                   <span>{fullName}</span>
-                </div>
-                <div className="receipt-row">
-                  <span>Registered Email:</span>
-                  <span>{email}</span>
-                </div>
-                <div className="receipt-row">
-                  <span>Email Delivery:</span>
-                  <span className="email-status-text">
-                    {verifiedResult.emailStatus === "sent" ? (
-                      <span style={{ color: "#059669" }}>✓ Official PDF receipt dispatched to your inbox</span>
-                    ) : (
-                      <span>ℹ Receipt saved to database. PDF download ready below</span>
-                    )}
-                  </span>
                 </div>
               </div>
 
@@ -1106,18 +1403,10 @@ export function Donate() {
                     <span>Download Official PDF Receipt</span>
                   </a>
                 )}
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={resetDonation}
-                >
+                <button type="button" className="button secondary" onClick={resetDonation}>
                   <Heart size={14} />
                   <span>Make Another Contribution</span>
                 </button>
-                <Link to="/" className="button secondary back-to-home-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  <ArrowLeft size={14} />
-                  <span>Back to Home</span>
-                </Link>
               </div>
             </div>
           )}
@@ -2209,6 +2498,37 @@ function EmailStatusCard({ item, busy, onRetry }) {
   );
 }
 
+function AuthFileImage({ fileId, alt = "", className = "", style = {}, onClick, title }) {
+  const [srcUrl, setSrcUrl] = useState(null);
+  useEffect(() => {
+    if (!fileId) return;
+    let active = true;
+    let objUrl = null;
+    api(`/files/${fileId}`, { blob: true })
+      .then((blob) => {
+        if (!active || !blob) return;
+        objUrl = URL.createObjectURL(blob);
+        setSrcUrl(objUrl);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [fileId]);
+  if (!srcUrl) return null;
+  return (
+    <img
+      src={srcUrl}
+      alt={alt}
+      className={className}
+      style={style}
+      onClick={onClick ? () => onClick(srcUrl) : undefined}
+      title={title}
+    />
+  );
+}
+
 export function DocumentPreviewModal({ file, onClose }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -2221,19 +2541,11 @@ export function DocumentPreviewModal({ file, onClose }) {
     let url = null;
     setLoading(true);
     setError(null);
+    setBlobUrl(null);
 
-    const token = sessionStorage.getItem("token") || localStorage.getItem("token") || "";
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-
-    fetch(`/api/files/${file.fileId}${token ? `?token=${encodeURIComponent(token)}` : ""}`, {
-      headers,
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`Failed to load file (${res.status} ${res.statusText})`);
-        }
-        const blob = await res.blob();
-        if (!active) return;
+    api(`/files/${file.fileId}`, { blob: true })
+      .then((blob) => {
+        if (!active || !blob) return;
         const detectedType = blob.type || file.mimetype || "";
         setMimeType(detectedType);
         url = URL.createObjectURL(blob);
@@ -2242,7 +2554,7 @@ export function DocumentPreviewModal({ file, onClose }) {
       })
       .catch((err) => {
         if (!active) return;
-        setError(err.message || "Failed to load document preview");
+        setError(err?.message || "Failed to load document preview");
         setLoading(false);
       });
 
@@ -2258,11 +2570,20 @@ export function DocumentPreviewModal({ file, onClose }) {
   const isPdf = /pdf/i.test(mimeType) || /\.pdf$/i.test(fileName);
   const isImage = /image\//i.test(mimeType) || /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(fileName);
   const fileSizeKb = file.size ? Math.round(file.size / 1024) : null;
-  const token = sessionStorage.getItem("token") || localStorage.getItem("token") || "";
-  const directDownloadUrl = `/api/files/${file.fileId}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+
+  const handleDownloadFile = () => {
+    if (blobUrl) {
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = file.filename || fileName;
+      a.click();
+    } else {
+      download(`/files/${file.fileId}`, file.filename || fileName).catch(() => {});
+    }
+  };
 
   return (
-    <div className="doc-preview-modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="doc-preview-modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label={fileName}>
       <div className="doc-preview-modal-dialog" onClick={(e) => e.stopPropagation()}>
         {/* Header toolbar */}
         <div className="doc-preview-header">
@@ -2277,20 +2598,33 @@ export function DocumentPreviewModal({ file, onClose }) {
             </div>
           </div>
           <div className="doc-preview-actions">
-            <a
-              href={blobUrl || directDownloadUrl}
-              download={file.filename || fileName}
+            {blobUrl && (
+              <a
+                href={blobUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="button secondary doc-action-btn"
+                title="Open Document in New Tab"
+              >
+                <ExternalLink size={15} />
+                <span>Open</span>
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={handleDownloadFile}
               className="button secondary doc-action-btn"
               title="Download Document"
             >
               <Download size={15} />
               <span>Download</span>
-            </a>
+            </button>
             <button
               type="button"
               className="button secondary doc-action-btn doc-close-btn"
               onClick={onClose}
               title="Close Preview"
+              aria-label="Close document preview"
             >
               <X size={18} />
             </button>
@@ -2311,19 +2645,19 @@ export function DocumentPreviewModal({ file, onClose }) {
               <AlertTriangle size={36} color="#ef4444" />
               <h4>Unable to Preview Document</h4>
               <p>{error}</p>
-              <p className="doc-error-sub">You can still download the file directly to your device.</p>
-              <a
-                href={directDownloadUrl}
-                download={file.filename || fileName}
+              <p className="doc-error-sub">You can try downloading the file directly using your authenticated session.</p>
+              <button
+                type="button"
+                onClick={handleDownloadFile}
                 className="button primary"
                 style={{ marginTop: "12px" }}
               >
                 <Download size={15} /> Download Document
-              </a>
+              </button>
             </div>
           )}
 
-          {!loading && !error && isPdf && (
+          {!loading && !error && isPdf && blobUrl && (
             <iframe
               src={blobUrl}
               title={fileName}
@@ -2331,7 +2665,7 @@ export function DocumentPreviewModal({ file, onClose }) {
             />
           )}
 
-          {!loading && !error && isImage && (
+          {!loading && !error && isImage && blobUrl && (
             <div className="doc-preview-image-container">
               <img
                 src={blobUrl}
@@ -2343,17 +2677,17 @@ export function DocumentPreviewModal({ file, onClose }) {
 
           {!loading && !error && !isPdf && !isImage && (
             <div className="doc-preview-unsupported">
-              <FileText size={48} color="#0d6b61" />
+              <FileText size={48} color="var(--primary, #0d9488)" />
               <h4>File Format Not Supported for Inline Preview</h4>
               <p>This file type ({mimeType || "application/octet-stream"}) cannot be rendered directly inside the browser viewer.</p>
-              <a
-                href={blobUrl || directDownloadUrl}
-                download={file.filename || fileName}
+              <button
+                type="button"
+                onClick={handleDownloadFile}
                 className="button primary"
                 style={{ marginTop: "12px" }}
               >
                 <Download size={15} /> Download File ({fileSizeKb ? `${fileSizeKb} KB` : "Document"})
-              </a>
+              </button>
             </div>
           )}
         </div>
@@ -2985,11 +3319,8 @@ export function Admin() {
     { id: "volunteers", label: "Volunteers" },
     { id: "interns", label: "Intern & Alumni" },
     { id: "donations", label: "Donation Management" },
-    { id: "welfare-contributions", label: "Employee Welfare Desk" },
-    { id: "pledges", label: "Pledges" },
     { id: "gallery", label: "Gallery" },
     { id: "content-drafter", label: "Content Drafter" },
-    { id: "calendar", label: "Festivals & Seasons" },
     { id: "epfo", label: "EPFO Management" },
   ];
 
@@ -3379,8 +3710,8 @@ export function Admin() {
                         <td>
                           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                             {item.photoFileId && (
-                              <img
-                                src={`/api/files/${item.photoFileId}`}
+                              <AuthFileImage
+                                fileId={item.photoFileId}
                                 alt=""
                                 style={{ width: "24px", height: "24px", borderRadius: "50%", objectFit: "cover" }}
                               />
@@ -3587,11 +3918,11 @@ export function Admin() {
             {/* Photo preview */}
             {detailsModalItem.photoFileId && (
               <div className="app-photo-thumb-container">
-                <img
-                  src={`/api/files/${detailsModalItem.photoFileId}`}
+                <AuthFileImage
+                  fileId={detailsModalItem.photoFileId}
                   alt={detailsModalItem.fullName}
                   className="app-photo-thumb"
-                  onClick={() => setPreviewPhoto(`/api/files/${detailsModalItem.photoFileId}`)}
+                  onClick={(blobSrc) => setPreviewPhoto(blobSrc)}
                   title="Click to enlarge photograph"
                 />
                 <div>
@@ -3652,14 +3983,14 @@ export function Admin() {
                         {file.size && <span style={{ opacity: 0.65 }}>({Math.round(file.size / 1024)} KB)</span>}
                         <Eye size={13} style={{ marginLeft: "4px", opacity: 0.8 }} />
                       </button>
-                      <a
-                        href={`/api/files/${file.fileId}`}
-                        download={file.filename || file.name || "document"}
+                      <button
+                        type="button"
+                        onClick={() => download(`/files/${file.fileId}`, file.filename || file.name || "document").catch(() => {})}
                         className="app-file-download-btn"
                         title={`Download ${file.name || file.filename || "Document"}`}
                       >
                         <Download size={13} />
-                      </a>
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -3934,8 +4265,8 @@ export function Admin() {
               <div className="accept-applicant-header">
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   {acceptModalItem.photoFileId ? (
-                    <img
-                      src={`/api/files/${acceptModalItem.photoFileId}`}
+                    <AuthFileImage
+                      fileId={acceptModalItem.photoFileId}
                       alt=""
                       style={{ width: "42px", height: "42px", borderRadius: "50%", objectFit: "cover", border: "2px solid var(--primary)" }}
                     />

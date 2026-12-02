@@ -31,10 +31,20 @@ import {
   Palette,
   ChevronDown,
   Check,
+  ShieldCheck,
+  MapPin,
+  Calendar,
+  Target,
+  Compass,
+  Award,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 import { THEMES, getCurrentTheme, getCurrentSubthemeMode, setSubthemeMode, setTheme } from "./theme-manager";
 import {
   copy as c,
+  Page,
   Reveal,
   Action,
   Modal,
@@ -320,13 +330,13 @@ export function Home() {
           <a
             className="icon-button hero-scroll"
             href="#support"
-            aria-label={c.home.supportHeading}
+            aria-label={c.home?.supportHeading || "Community Support"}
           >
             <ArrowDownRight />
           </a>
         </section>
       </div>
-      <HomepageThemeControlBar />
+      <Welcome className="home-welcome-section" />
       <section id="support" data-scroll-nav="/gallery" className="container split support-section">
         <Reveal className="support-copy">
           <span className="eyebrow">Community support</span>
@@ -368,34 +378,267 @@ export function Home() {
   );
 }
 export function About() {
-  const activityIcons = [HeartHandshake, HeartPulse, ShoppingBasket, Leaf, Trophy, LifeBuoy, Sprout];
+  const activityIcons = [ShoppingBasket, HeartPulse, ShieldCheck, Leaf, Trophy, LifeBuoy, Sprout];
+  const [liveAbout, setLiveAbout] = useState(null);
+  const [liveBrand, setLiveBrand] = useState(null);
+  const [liveDocs, setLiveDocs] = useState(null);
+  const [loadingLive, setLoadingLive] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingLive(true);
+    api("/site-content")
+      .then((res) => {
+        if (!active) return;
+        const content = res?.content || res;
+        if (content?.about && typeof content.about === "object") {
+          setLiveAbout(content.about);
+        }
+        if (content?.brand && typeof content.brand === "object") {
+          setLiveBrand(content.brand);
+        }
+        if (content?.documentation && typeof content.documentation === "object") {
+          setLiveDocs(content.documentation);
+        }
+      })
+      .catch((err) => {
+        console.warn("[About] Could not refresh live site content from /api/site-content; using bundled verified organization content.", err);
+      })
+      .finally(() => {
+        if (active) setLoadingLive(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const aboutData = liveAbout || c?.about || {};
+  const brandData = liveBrand || c?.brand || {};
+  const docsData = liveDocs || c?.documentation || {};
+
+  const heading = aboutData.heading || "About Organization";
+  const paragraphs = Array.isArray(aboutData.paragraphs) && aboutData.paragraphs.length > 0
+    ? aboutData.paragraphs
+    : [
+        "AGNI RURAL WELFARE SOCIETY, a society of Social work organization.",
+        "We beg to introduce ourselves as a non-government and non-profit organization working intensively in the semi urban region of South 24 Parganas District of West Bengal. Our operational area is presently at Sonarpur Block but ready to extend little broader region in the entire Baruipur sub division.",
+        "Established on 22/09/2008. We started the process of getting some of the poor kids to be impaired for brightening their aim. In 2009, there was a storm Aila in the south of the south 24 Parganas. Many people of the Sundarbans, after losing another, clothes, water, water and habitat. To cope with this situation and to keep them in mind, we and our organization's students collect relief materials from the area and deliver relief material to the people of these flooded areas.",
+      ];
+  const activitiesHeading = aboutData.activitiesHeading || "We are working with various type of social welfare activities, such as:";
+  const activities = Array.isArray(aboutData.activities) && aboutData.activities.length > 0
+    ? aboutData.activities
+    : [
+        "Cloth (Bastra) Distribution.",
+        "Health & Sanitation awareness.",
+        "Buyer and consumer protection and awareness.",
+        "World Environment Day.",
+        "Football Competition.",
+        "Relief goods to reach the people at flooded area.",
+        "Plant implants.",
+      ];
+  const closing = Array.isArray(aboutData.closing) ? aboutData.closing : [];
+
+  const docRows = Array.isArray(docsData.rows) ? docsData.rows : [];
+  const findDocVal = (labelMatch) => docRows.find((r) => String(r?.[1] || "").toLowerCase().includes(labelMatch))?.[2];
+  const urn = findDocVal("unique registration number") || "AABAA7008EF20251";
+  const regAddress = findDocVal("address");
+
+  const objectives = [
+    "Conduct weekly Drill, Physical Training, Marching Band, Sports, Obstacle & Disaster Management, Civil Defence, and NDA / IMA / OTA / UPSC inspiration training at Sonarpur Mahavidyalaya Playground and Rajpur Agami Playground.",
+    "Empower Secondary and Higher Secondary students within Baruipur SDO and South 24 Parganas with career awareness for Armed Forces and Civil Services.",
+    "Organize annual 10-day school-holiday residential training camps and educational support for underserved children who otherwise lack opportunities.",
+    "Deliver rapid emergency relief supplies to cyclone and flood-affected families across the Sundarbans and South 24 Parganas (continuing our response initiated during Cyclone Aila in 2009).",
+  ];
+
+  const impactHighlights = [
+    { label: "Established", value: "22 Sep 2008", detail: "Non-government, non-profit social work society" },
+    { label: "Society Regd. No.", value: "S/1L/55059", detail: "West Bengal Societies Registration" },
+    { label: "Provisional 80G URN", value: urn, detail: "Charitable trust exemption (AY 2026–29)" },
+    { label: "Annual Youth Camp", value: "10 Days", detail: "Yearly holiday training camp for local students" },
+  ];
+
+  const organizationPhotos = [
+    { src: "/assets/original/image1.jpg", title: "Disaster & Cyclone Relief Mission", caption: "Emergency relief boat & food packet distribution by AGNI volunteers." },
+    { src: "/assets/original/image10.jpg", title: "Rural Student Nutrition Drive", caption: "Supporting underprivileged school children across South 24 Parganas." },
+    { src: "/assets/original/image19.jpg", title: "Youth Cadet Drum & Drill Wing", caption: "Building bravery, unity, and discipline through weekly field training." },
+    { src: "/assets/original/image43.jpg", title: "Women & Community Welfare", caption: "Self-help group encouragement and grassroots community outreach." },
+  ];
+
   return (
-    <Page title={c.about.heading} className="prose-page">
+    <Page
+      title={heading}
+      intro={brandData.tagline || "Serving Society with Responsibility"}
+      className="prose-page"
+    >
+      {loadingLive && (
+        <div className="about-loading-pill" role="status" aria-live="polite">
+          <RefreshCw size={14} className="spin" aria-hidden="true" />
+          <span>Syncing latest organization records...</span>
+        </div>
+      )}
+
+      {/* A. Organization Introduction & Verified Credentials */}
       <div className="about-lead">
         <span className="about-lead-mark" aria-hidden="true"><HeartHandshake size={26} /></span>
-        <p>{c.about.paragraphs[0]}</p>
+        <div>
+          <p>{paragraphs[0]}</p>
+          <div className="about-meta-badges" aria-label="Organization registration details">
+            <span className="about-meta-badge">
+              <Calendar size={14} aria-hidden="true" /> Established: 22/09/2008
+            </span>
+            <span className="about-meta-badge">
+              <ShieldCheck size={14} aria-hidden="true" /> Regd. No: S/1L/55059
+            </span>
+            <span className="about-meta-badge">
+              <Award size={14} aria-hidden="true" /> Motto: {brandData.motto || "Bravery, Unity & Discipline"}
+            </span>
+            <span className="about-meta-badge">
+              <MapPin size={14} aria-hidden="true" /> Sonarpur Block · Baruipur Sub-Division, South 24 Parganas, WB
+            </span>
+          </div>
+        </div>
       </div>
-      <div className="about-story-grid" aria-label="Our organization story">
-        {c.about.paragraphs.slice(1).map((p, index) => (
-          <article className={`about-story-card ${index === 0 ? "wide" : ""}`} key={p}>
-            <span className="about-story-index">{String(index + 1).padStart(2, "0")}</span>
-            <p>{p}</p>
-          </article>
-        ))}
-      </div>
-      <section className="about-activities">
+
+      {/* B. About Our Organization (Background & Story) */}
+      <section aria-labelledby="about-story-heading">
+        <span className="eyebrow">Background &amp; Heritage</span>
+        <h2 id="about-story-heading" className="icon-heading">
+          <Sparkles aria-hidden="true" />
+          About Our Organization
+        </h2>
+        <div className="about-story-grid" aria-label="Our organization story">
+          {paragraphs.slice(1).map((p, index) => (
+            <article className={`about-story-card ${index === 0 ? "wide" : ""}`} key={index}>
+              <span className="about-story-index">{String(index + 1).padStart(2, "0")}</span>
+              <p>{p}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* C & D. Our Mission & Vision Cards */}
+      <section className="about-mv-grid" aria-label="Mission and Vision">
+        <article className="about-mv-card glass">
+          <div className="about-mv-header">
+            <span className="about-mv-icon" aria-hidden="true"><Target size={22} /></span>
+            <h2>Our Mission</h2>
+          </div>
+          <p>
+            To empower students and underprivileged communities across Sonarpur Block, Baruipur Sub-Division, and South 24 Parganas through structured physical fitness, weekly Youth Cadet training, Disaster Management, Civil Defence, NDA/IMA/OTA &amp; UPSC guidance, nutrition care, and emergency relief initiatives.
+          </p>
+        </article>
+
+        <article className="about-mv-card glass">
+          <div className="about-mv-header">
+            <span className="about-mv-icon" aria-hidden="true"><Compass size={22} /></span>
+            <h2>Our Vision</h2>
+          </div>
+          <p>
+            To nurture a physically strong, emotionally resilient, and socially responsible generation—and build an educational and NDA inspiration academy where young students from humble backgrounds receive disciplined guidance, health support, and equal opportunity to serve the nation.
+          </p>
+        </article>
+      </section>
+
+      {/* E. Our Objectives */}
+      <section className="about-objectives-section" aria-labelledby="about-objectives-heading">
+        <span className="eyebrow">Social Welfare Goals</span>
+        <h2 id="about-objectives-heading" className="icon-heading">
+          <CheckCircle2 aria-hidden="true" />
+          Our Core Objectives
+        </h2>
+        <div className="about-objectives-grid">
+          {objectives.map((obj, idx) => (
+            <article className="about-objective-item glass" key={idx}>
+              <span className="about-obj-check" aria-hidden="true"><Check size={16} /></span>
+              <p>{obj}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* F. Our Activities and Initiatives */}
+      <section className="about-activities" aria-labelledby="about-activities-heading">
         <span className="eyebrow">Our work</span>
-        <h2 className="icon-heading"><Sparkles aria-hidden="true" />{c.about.activitiesHeading}</h2>
+        <h2 id="about-activities-heading" className="icon-heading"><Sparkles aria-hidden="true" />{activitiesHeading}</h2>
         <div className="activity-cards">
-          {c.about.activities.map((text, index) => {
+          {activities.map((text, index) => {
             const Icon = activityIcons[index % activityIcons.length];
-            return <article className="activity-card glass" key={text}><Icon size={23} aria-hidden="true" /><p>{text}</p></article>;
+            return (
+              <article className="activity-card glass" key={text}>
+                <Icon size={23} aria-hidden="true" />
+                <p>{text}</p>
+              </article>
+            );
           })}
         </div>
       </section>
-      <div className="about-closing">
-        {c.about.closing.map((p) => <p key={p}>{p}</p>)}
-      </div>
+
+      {/* G. Verified Impact & Statutory Recognition */}
+      <section className="about-impact-section" aria-labelledby="about-impact-heading">
+        <span className="eyebrow">Verified Standing &amp; Impact</span>
+        <h2 id="about-impact-heading" className="icon-heading">
+          <Award aria-hidden="true" />
+          Our Standing &amp; Grassroots Footprint
+        </h2>
+        <div className="about-impact-grid">
+          {impactHighlights.map((item) => (
+            <div className="about-impact-card glass" key={item.label}>
+              <span className="impact-card-label">{item.label}</span>
+              <strong className="impact-card-value">{item.value}</strong>
+              <span className="impact-card-detail">{item.detail}</span>
+            </div>
+          ))}
+        </div>
+        {regAddress && (
+          <p className="about-registered-office">
+            <MapPin size={15} aria-hidden="true" />
+            <span>Registered Address: {regAddress.replace(/\n/g, ", ")}</span>
+          </p>
+        )}
+      </section>
+
+      {/* H. Organization Images */}
+      <section className="about-gallery-preview" aria-labelledby="about-photos-heading">
+        <div className="about-photos-header">
+          <div>
+            <span className="eyebrow">In Action</span>
+            <h2 id="about-photos-heading" className="icon-heading">
+              <Images aria-hidden="true" />
+              Glimpses of Our Field Work
+            </h2>
+          </div>
+          <Action to="/gallery" className="secondary small">
+            View Full Gallery
+          </Action>
+        </div>
+        <div className="about-photos-grid">
+          {organizationPhotos.map((photo) => (
+            <figure className="about-photo-card glass" key={photo.src}>
+              <img src={photo.src} alt={photo.title} loading="lazy" decoding="async" />
+              <figcaption>
+                <strong>{photo.title}</strong>
+                <span>{photo.caption}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      {/* Cultural Observances & Closing Appeal */}
+      {closing.length > 0 && (
+        <section className="about-closing-wrap glass" aria-label="Observances and appeal">
+          <h3>National Observances &amp; Community Appeal</h3>
+          <div className="about-closing">
+            {closing.map((p, idx) => <p key={idx}>{p}</p>)}
+          </div>
+          <div className="about-cta-row">
+            <Action to="/volunteer" className="secondary">
+              Join as Volunteer / Cadet
+            </Action>
+            <Action to="/donate" className="primary">
+              Support Our Mission
+            </Action>
+          </div>
+        </section>
+      )}
     </Page>
   );
 }
@@ -447,8 +690,82 @@ export function GalleryPage() {
   const [currentList, setCurrentList] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  const galleryList = c.gallery.galleryImages || [];
-  const activitiesList = c.gallery.activitiesImages || [];
+  // Live gallery items from API
+  const [dbItems, setDbItems] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api("/gallery")
+      .then((items) => {
+        if (active && Array.isArray(items)) {
+          setDbItems(items);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const rawGalleryList = Array.isArray(c?.gallery?.galleryImages) && c.gallery.galleryImages.length > 0
+    ? c.gallery.galleryImages
+    : (Array.isArray(c?.gallery?.images) ? c.gallery.images.slice(0, 31).map((img, i) => ({
+        filename: img.file || `image${i + 1}.jpg`,
+        src: `/assets/original/${img.file || `image${i + 1}.jpg`}`,
+        title: img.title || `Gallery Photograph ${i + 1}`,
+        description: img.desc || "Agni Rural Welfare Society social welfare event and community development initiative.",
+        category: "Gallery"
+      })) : []);
+
+  const rawActivitiesList = Array.isArray(c?.gallery?.activitiesImages) && c.gallery.activitiesImages.length > 0
+    ? c.gallery.activitiesImages
+    : (Array.isArray(c?.gallery?.images) ? c.gallery.images.slice(31).map((img, i) => ({
+        filename: img.file || `image${i + 32}.jpg`,
+        src: `/assets/original/${img.file || `image${i + 32}.jpg`}`,
+        title: img.title || `Activity Photograph ${i + 1}`,
+        description: img.desc || "Youth cadet corps training, ceremonial band performance, and disaster management drills.",
+        category: "Activities"
+      })) : []);
+
+  // Deduplicate Gallery & Organizational Moments (preserving exact unique photos; exclude visual duplicate image49.jpg of image27.jpg)
+  const seenGalleryKeys = new Set();
+  const dedupedRawGallery = rawGalleryList.filter((item) => {
+    const fname = String(item.filename || item.src || "").split("/").pop().toLowerCase();
+    if (!fname || fname === "image49.jpg") return false;
+    if (seenGalleryKeys.has(fname)) return false;
+    seenGalleryKeys.add(fname);
+    return true;
+  });
+
+  // Only include genuinely uploaded admin DB items (with file.fileId or explicit custom url not duplicating static assets)
+  const extraGallery = dbItems
+    .filter((item) => {
+      if ((item.category || "").toLowerCase() === "activities") return false;
+      const customSrc = item.file?.fileId ? `/api/files/${item.file.fileId}` : item.url;
+      if (!customSrc) return false;
+      const key = customSrc.split("/").pop().toLowerCase();
+      if (seenGalleryKeys.has(key)) return false;
+      seenGalleryKeys.add(key);
+      return true;
+    })
+    .map((item) => ({
+      filename: item.filename || item.title || "Uploaded Photograph",
+      src: item.url || `/api/files/${item.file.fileId}`,
+      title: item.title || item.alt || "Gallery Photograph",
+      description: item.description || "Agni Rural Welfare Society event.",
+      category: item.category || "Gallery",
+    }));
+
+  const extraActivities = dbItems
+    .filter((item) => (item.category || "").toLowerCase() === "activities" && (item.file?.fileId || item.url))
+    .map((item) => ({
+      filename: item.filename || item.title || "Uploaded Activity",
+      src: item.url || `/api/files/${item.file.fileId}`,
+      title: item.title || item.alt || "Activity Photograph",
+      description: item.description || "Agni Rural Welfare Society activity.",
+      category: "Activities",
+    }));
+
+  const galleryList = [...dedupedRawGallery, ...extraGallery];
+  const activitiesList = [...rawActivitiesList, ...extraActivities];
   const galleryCount = galleryList.length;
   const activitiesCount = activitiesList.length;
   const totalCount = galleryCount + activitiesCount;
@@ -952,25 +1269,77 @@ export function GalleryPage() {
   );
 }
 export function Membership() {
+  const m = c?.membership || {};
+  const paragraphs = Array.isArray(m.paragraphs) ? m.paragraphs : [];
+  const columns = Array.isArray(m.columns) ? m.columns : ["Type of Membership", "Admission Fee", "Subscription Fee", "Eligibility"];
+  const rows = Array.isArray(m.rows) ? m.rows : [];
+
   return (
-    <Page title={c.membership.heading} className="centered">
-      {c.membership.paragraphs.map((p) => (
-        <p key={p}>{p}</p>
+    <Page title={m.heading || "Membership"} className="centered prose-page">
+      {paragraphs.map((p) => (
+        <p key={p} className="lead-text">{p}</p>
       ))}
-      <Reveal className="membership-image">
-        <img src="/assets/original/image12.png" alt={c.membership.chartTitle} loading="lazy" decoding="async" />
-        <div className="sr-only">
-          <p>{c.membership.columns.join(", ")}</p>
-          {c.membership.rows.map((r, i) => (
-            <p key={i}>{r.join(", ")}</p>
-          ))}
+
+      {/* Official Membership Criteria Table */}
+      <section className="membership-criteria-section" aria-label="Membership Criteria Table">
+        <div className="section-title-wrap">
+          <h2 className="icon-heading">
+            <Trophy aria-hidden="true" />
+            {m.chartTitle || "Membership Criteria & Categories"}
+          </h2>
         </div>
+        <div className="table-responsive criteria-table-wrapper">
+          <table className="admin-table criteria-table">
+            <thead>
+              <tr>
+                {columns.map((col, idx) => (
+                  <th key={idx}>{col}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {row.map((cell, cIdx) => (
+                    <td key={cIdx} className={cIdx === 0 ? "criteria-tier-name" : ""}>
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Official Certificate & Seal Image */}
+      <Reveal className="membership-image-container">
+        <img
+          src="/assets/original/image12.png"
+          alt={m.chartTitle || "Official AGNI Rural Welfare Society Membership Certificate"}
+          loading="lazy"
+          decoding="async"
+          className="membership-cert-img"
+        />
       </Reveal>
-      <h3 className="icon-heading"><HeartHandshake aria-hidden="true" />{c.membership.benefits}</h3>
-      <p>{c.membership.benefitsText}</p>
-      <p>
-        <em>{c.membership.terms}</em>
-      </p>
+
+      <section className="membership-benefits-section">
+        <h3 className="icon-heading">
+          <HeartHandshake aria-hidden="true" />
+          {m.benefits || "Membership Benefits"}
+        </h3>
+        <p>{m.benefitsText}</p>
+        {m.terms && (
+          <p className="membership-terms">
+            <em>{m.terms}</em>
+          </p>
+        )}
+        <div className="membership-cta-row" style={{ marginTop: "24px" }}>
+          <Action to="/register" className="primary large">
+            Apply for Membership
+          </Action>
+        </div>
+      </section>
     </Page>
   );
 }
@@ -1024,14 +1393,18 @@ export function Documentation() {
   );
 }
 export function Supporters() {
+  const s = c?.supporters || {};
+  const paragraphs = Array.isArray(s.paragraphs) ? s.paragraphs : [];
+  const links = Array.isArray(s.links) ? s.links : [];
+
   return (
-    <Page title={c.supporters.heading} className="centered short-page">
-      {c.supporters.paragraphs.map((p) => (
-        <p key={p}>{p}</p>
+    <Page title={s.heading || "Supporters of the Society"} className="centered short-page">
+      {paragraphs.map((p) => (
+        <p key={p} className="lead-text">{p}</p>
       ))}
       <div className="supporter-logos">
-        {c.supporters.links.map(({ href, ...im }) => (
-          <a key={href} href={href} target="_blank" rel="noopener noreferrer">
+        {links.map(({ href, ...im }) => (
+          <a key={href} href={href} target="_blank" rel="noopener noreferrer" title={`Visit ${im.alt}`}>
             <img {...im} loading="lazy" decoding="async" />
           </a>
         ))}
