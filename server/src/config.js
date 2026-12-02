@@ -50,5 +50,6 @@ export function config() {
     mongo,
     dbName: process.env.MONGODB_DATABASE || "agni_rural_welfare",
     encryptionKey,
+    rateLimitMax: !production && process.env.RATE_LIMIT_MAX ? Number(process.env.RATE_LIMIT_MAX) : 300,
   };
 }

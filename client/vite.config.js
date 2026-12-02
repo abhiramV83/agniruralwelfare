@@ -19,11 +19,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:5001",
+        target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:5001",
         changeOrigin: true,
       },
       "/uploads": {
-        target: "http://127.0.0.1:5001",
+        target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:5001",
         changeOrigin: true,
       },
     },
@@ -33,11 +33,11 @@ export default defineConfig({
     port: 4173,
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:5001",
+        target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:5001",
         changeOrigin: true,
       },
       "/uploads": {
-        target: "http://127.0.0.1:5001",
+        target: process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:5001",
         changeOrigin: true,
       },
     },

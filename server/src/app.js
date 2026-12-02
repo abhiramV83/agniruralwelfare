@@ -106,7 +106,7 @@ export function createApp(cfg) {
     "/api",
     rateLimit({
       windowMs: 15 * 60000,
-      limit: 300,
+      limit: cfg.rateLimitMax || 300,
       standardHeaders: "draft-7",
       legacyHeaders: false,
     }),
@@ -125,7 +125,7 @@ export function createApp(cfg) {
   const auth = authMiddleware(cfg);
   const authLimit = rateLimit({
     windowMs: 15 * 60000,
-    limit: 30,
+    limit: !cfg.production && cfg.rateLimitMax ? cfg.rateLimitMax : 30,
     standardHeaders: "draft-7",
     legacyHeaders: false,
   });

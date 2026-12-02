@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
   Routes,
   Route,
@@ -22,15 +22,13 @@ import {
   Contact,
   ComingSoon,
 } from "./pages";
-import {
-  AuthPage,
-  Donate,
-  InternshipForm,
-  Enrollment,
-  Member,
-  Verify,
-  Admin,
-} from "./workflows";
+const AuthPage = lazy(() => import("./workflows").then((m) => ({ default: m.AuthPage })));
+const Donate = lazy(() => import("./workflows").then((m) => ({ default: m.Donate })));
+const InternshipForm = lazy(() => import("./workflows").then((m) => ({ default: m.InternshipForm })));
+const Enrollment = lazy(() => import("./workflows").then((m) => ({ default: m.Enrollment })));
+const Member = lazy(() => import("./workflows").then((m) => ({ default: m.Member })));
+const Verify = lazy(() => import("./workflows").then((m) => ({ default: m.Verify })));
+const Admin = lazy(() => import("./workflows").then((m) => ({ default: m.Admin })));
 import { AuthContext, useAuth } from "./auth-context";
 import { ToastProvider } from "./toast-context";
 import { AiNgoAssistant } from "./components/AiNgoAssistant";
@@ -152,6 +150,19 @@ export default function App() {
   useEffect(() => {
     applyThemeToDOM(currentTheme, subthemeMode);
   }, [currentTheme, subthemeMode]);
+  useEffect(() => {
+    if (!menu) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMenu(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menu]);
   useEffect(() => {
     setMenu(false);
     document.querySelector(".nav-more")?.removeAttribute("open");
@@ -470,6 +481,7 @@ export default function App() {
       </header>
       <main id="main" tabIndex={-1}>
         <Boundary>
+          <Suspense fallback={<div className="container page"><p>Loading...</p></div>}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/about" element={<About />} />
@@ -522,6 +534,7 @@ export default function App() {
               }
             />
           </Routes>
+          </Suspense>
         </Boundary>
       </main>
       <footer className="site-footer">
