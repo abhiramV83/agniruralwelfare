@@ -19,11 +19,5 @@ docs/qa/
 dump/
 *.pem
 *.key
-*.crt
-*.p12
-*.pfx
-*.tmp
-backups/
-dist/
 .vscode/
 client/.vscode/

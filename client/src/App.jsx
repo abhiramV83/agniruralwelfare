@@ -72,65 +72,31 @@ function renderNavIcon(path) {
 }
 function Protected({ admin = false, children }) {
   const { user, loading } = useAuth();
-  const location = useLocation();
   if (loading)
     return (
       <p className="container loading" role="status">
         {c.demo.loading}
       </p>
     );
-  if (!user) {
-    const next = `${location.pathname}${location.search || ""}`;
-    const target = `${admin ? "/admin/login" : "/login"}?next=${encodeURIComponent(next)}`;
-    return <Navigate to={target} replace />;
-  }
-  if (admin && user.role !== "admin") {
-    return (
-      <div className="container page">
-        <h1>Access Denied</h1>
-        <p>You do not have administrator permissions to view this page.</p>
-        <div className="actions-row" style={{ display: "flex", gap: "12px", marginTop: "16px", flexWrap: "wrap" }}>
-          <Action to="/member">Member Portal</Action>
-          <Action to="/" className="secondary">{c.demo.home}</Action>
-        </div>
-      </div>
-    );
-  }
+  if (!user) return <Navigate to={admin ? "/admin/login" : "/login"} replace />;
+  if (admin && user.role !== "admin") return <Navigate to="/member" replace />;
   return children;
 }
-function NormalizePath() {
-  const location = useLocation();
-  const collapsed = location.pathname.replace(/\/{2,}/g, "/");
-  const normalized = collapsed.length > 1 ? collapsed.replace(/\/+$/, "") : collapsed;
-  if (normalized !== location.pathname) {
-    return <Navigate to={`${normalized}${location.search}${location.hash}`} replace />;
-  }
-  return null;
-}
 class Boundary extends React.Component {
-  state = { failed: false, isChunkError: false };
-  static getDerivedStateFromError(err) {
-    const msg = String(err?.message || err || "");
-    const isChunkError = /ChunkLoadError|dynamically imported module|Loading chunk|Failed to fetch/i.test(msg);
-    return { failed: true, isChunkError };
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
   render() {
-    if (!this.state.failed) return this.props.children;
-    return (
+    return this.state.failed ? (
       <div className="container page">
-        <h1>{this.state.isChunkError ? "An update is available" : c.demo.genericError}</h1>
-        {this.state.isChunkError && <p>An update is available. Reload the application.</p>}
-        <div style={{ display: "flex", gap: "12px", marginTop: "16px", flexWrap: "wrap" }}>
-          {this.state.isChunkError && (
-            <button type="button" className="button" onClick={() => window.location.reload()}>
-              Reload Application
-            </button>
-          )}
-          <a className="button secondary" href="/">
-            {c.demo.home}
-          </a>
-        </div>
+        <h1>{c.demo.genericError}</h1>
+        <a className="button" href="/">
+          {c.demo.home}
+        </a>
       </div>
+    ) : (
+      this.props.children
     );
   }
 }
@@ -277,19 +243,6 @@ export default function App() {
   useEffect(() => {
     applyThemeToDOM(currentTheme, subthemeMode);
   }, [currentTheme, subthemeMode]);
-  useEffect(() => {
-    if (!menu) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") setMenu(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menu]);
   useEffect(() => {
     setMenu(false);
     document.querySelector(".nav-more")?.removeAttribute("open");
@@ -733,7 +686,6 @@ export default function App() {
               </div>
             }
           >
-            <NormalizePath />
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<About />} />

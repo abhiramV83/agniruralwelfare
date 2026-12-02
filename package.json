@@ -12,9 +12,6 @@
     "build": "npm --prefix client run build",
     "test": "npm --prefix server test",
     "check:predeploy": "npm test && npm run build",
-    "check:mobile": "node tools/check-mobile.mjs",
-    "check:routes": "node tools/check-routes.mjs",
-    "check:all-routes": "npm run check:routes && npm --prefix server test -- test/route-check.test.js",
     "seed": "npm --prefix server run seed",
     "extract": "node tools/extract-reference.cjs",
     "demo": "node tools/demo.cjs",
@@ -26,8 +23,6 @@
   "devDependencies": {
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0",
-    "lighthouse": "^13.6.0",
-    "playwright": "^1.65.2",
     "prettier": "^3.9.10",
     "sharp": "^0.35.5"
   },

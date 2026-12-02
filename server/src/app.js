@@ -97,23 +97,18 @@ export function createApp(cfg) {
   const app = express();
   app.disable("x-powered-by");
   app.use(helmet({ crossOriginResourcePolicy: { policy: "same-origin" } }));
-  const devOrigins = cfg.production
-    ? []
-    : [
-        "http://127.0.0.1:5173",
-        "http://localhost:5173",
-        "http://127.0.0.1:5000",
-        "http://localhost:5000",
-        "http://127.0.0.1:3000",
-        "http://localhost:3000",
-        "http://127.0.0.1:4173",
-        "http://localhost:4173",
-        "http://127.0.0.1:5001",
-        "http://localhost:5001",
-      ];
   const allowedOrigins = [
     ...(cfg.clientOrigins || [cfg.origin]),
-    ...devOrigins,
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:5000",
+    "http://localhost:5000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
+    "http://127.0.0.1:4173",
+    "http://localhost:4173",
+    "http://127.0.0.1:5001",
+    "http://localhost:5001",
   ].map((o) => (o ? o.trim().replace(/\/$/, "").toLowerCase() : "")).filter(Boolean);
   const isPrivateOrLoopbackHost = (hostname) => {
     if (!hostname) return false;
@@ -131,21 +126,20 @@ export function createApp(cfg) {
     );
   };
   const isOriginAllowed = (requestOrigin, reqHost = null) => {
-    if (!requestOrigin) return true;
-    if (requestOrigin === "null") return !cfg.production;
+    if (!requestOrigin || requestOrigin === "null") return true;
     const cleanOrigin = requestOrigin.trim().replace(/\/$/, "").toLowerCase();
     if (allowedOrigins.includes(cleanOrigin)) return true;
     try {
       const url = new URL(requestOrigin);
-      // Loopback/localhost and private RFC1918 IPs on ANY port are allowed only in non-production
-      if (!cfg.production && isPrivateOrLoopbackHost(url.hostname)) {
+      // Loopback/localhost and private RFC1918 IPs on ANY port are always allowed
+      if (isPrivateOrLoopbackHost(url.hostname)) {
         return true;
       }
       if (reqHost) {
         const cleanHost = reqHost.split(":")[0].toLowerCase();
         const urlHost = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
         if (urlHost === cleanHost) return true;
-        if (!cfg.production && isPrivateOrLoopbackHost(cleanHost) && isPrivateOrLoopbackHost(urlHost)) {
+        if (isPrivateOrLoopbackHost(cleanHost) && isPrivateOrLoopbackHost(urlHost)) {
           return true;
         }
       }
@@ -160,7 +154,7 @@ export function createApp(cfg) {
     "/api",
     rateLimit({
       windowMs: 15 * 60000,
-      limit: cfg.rateLimitMax || 300,
+      limit: 300,
       standardHeaders: "draft-7",
       legacyHeaders: false,
     }),
@@ -205,7 +199,7 @@ export function createApp(cfg) {
   const auth = authMiddleware(cfg);
   const authLimit = rateLimit({
     windowMs: 15 * 60000,
-    limit: !cfg.production && cfg.rateLimitMax ? cfg.rateLimitMax : 30,
+    limit: 30,
     standardHeaders: "draft-7",
     legacyHeaders: false,
   });

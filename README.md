@@ -152,14 +152,3 @@ The recording cannot establish complete original-site parity. The following sour
 - **PDF** (`pdf:pdf`): rendered the generated ID card with Poppler and visually verified it; fixed an overflow and checked that the final card is one page.
 
 No installed dedicated skills for React best practices, Tailwind, Framer Motion, Mongoose, JWT security, QR generation or README authoring were available in this session. Those requirements were implemented directly using the requested libraries and tested; no unavailable skill is claimed as used.
-
-## Mobile & Real-Device Testing
-
-1. Run `npm run check:mobile` to execute the Playwright mobile audit across phone/tablet viewports (`360x640` through `1024x768`, portrait & landscape, light & dark themes) and generate `mobile-report/report.md` and screenshots.
-2. To test on a physical phone on the same Wi-Fi network:
-   - Start the dev server with `npm run dev` (Vite listens on `0.0.0.0:5173` via `client/vite.config.js` and proxies `/api` and `/uploads` to `127.0.0.1:5001` so the phone never calls `localhost:5001` directly).
-   - Open the `Network:` URL printed by Vite (e.g. `http://<your-pc-lan-ip>:5173/`) on your phone.
-   - Development-only private-IP CORS is enabled in `server/src/app.js` when `NODE_ENV !== "production"` and disabled in production.
-3. Remote debugging:
-   - **Android Chrome:** Enable USB Debugging, connect via USB, and open `chrome://inspect/#devices` on desktop Chrome.
-   - **iOS Safari:** Enable **Settings > Safari > Advanced > Web Inspector** on iPhone, connect via USB to Mac, and use **Safari > Develop > [Device]**.

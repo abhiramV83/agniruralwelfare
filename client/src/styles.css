@@ -7404,7 +7404,7 @@ select option:checked {
 
 .fullscreen-active-photo {
   max-width: 100%;
-  max-height: calc(100dvh - 280px);
+  max-height: calc(100vh - 280px);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -7531,7 +7531,7 @@ select option:checked {
     font-size: 16px;
   }
   .fullscreen-active-photo {
-    max-height: calc(100dvh - 300px);
+    max-height: calc(100vh - 300px);
   }
   .slideshow-caption-bar {
     padding: 14px 16px;
@@ -11053,7 +11053,7 @@ nav a, .more-menu a, .header-actions .button, .mobile-nav-actions .button {
   width: 380px;
   max-width: calc(100vw - 32px);
   height: 540px;
-  max-height: calc(100dvh - 120px);
+  max-height: calc(100vh - 120px);
   display: flex;
   flex-direction: column;
   background: #0d1519;
@@ -15682,102 +15682,3 @@ input[type="checkbox"]:focus-visible,
 
 
 
-
-/* ==========================================================================
-   MOBILE-FIRST QUALITY GATE (<= 767px phones, safe-area, 44px touch targets)
-   ========================================================================== */
-a,
-button,
-summary,
-[role="button"] {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-.site-header {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
-.site-footer {
-  padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
-}
-
-@media (max-width: 900px) {
-  .site-header nav.open {
-    max-height: calc(100dvh - 72px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
-  }
-}
-
-@media (max-width: 767px) {
-  body {
-    font-size: 16px;
-  }
-
-  /* Prevent accidental iOS zoom on input focus */
-  input,
-  select,
-  textarea,
-  .field input,
-  .field select,
-  .field textarea,
-  form input,
-  form select,
-  form textarea {
-    font-size: 16px !important;
-    min-height: 44px;
-  }
-
-  /* Ensure >= 44x44px touch targets for interactive controls */
-  .wordmark {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  input[type="checkbox"],
-  input[type="radio"] {
-    min-width: 44px !important;
-    min-height: 44px !important;
-    padding: 11px;
-    flex-shrink: 0;
-  }
-
-  .button,
-  button,
-  .icon-button,
-  .section-view-toggle-btn,
-  .subtheme-btn,
-  .site-header nav a,
-  .site-header nav summary,
-  .site-footer a,
-  [role="button"] {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  .site-footer a {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 0;
-  }
-
-  /* Enforce >= 12px minimum readable text on phones */
-  .welcome,
-  .footer-copyright,
-  .footer-permission,
-  .slideshow-category-badge,
-  .slideshow-filename-badge,
-  .auth-card-registration .auth-brand p,
-  .auth-card-registration .auth-brand .auth-motto,
-  .badge,
-  .tag,
-  .chip,
-  .caption,
-  .small,
-  small {
-    font-size: 12px !important;
-  }
-}
