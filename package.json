@@ -12,6 +12,8 @@
     "test": "npm --prefix server test",
     "check:predeploy": "npm test && npm run build",
     "check:mobile": "node tools/check-mobile.mjs",
+    "check:routes": "node tools/check-routes.mjs",
+    "check:all-routes": "npm run check:routes && npm --prefix server test -- test/route-check.test.js",
     "seed": "npm --prefix server run seed",
     "extract": "node tools/extract-reference.cjs",
     "demo": "node tools/demo.cjs",

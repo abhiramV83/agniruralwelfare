@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -48,7 +48,7 @@ import {
 } from "./components";
 import { Page } from "./pages";
 import { schemaFor } from "./schemas";
-import { api, setSession, formData, download } from "./api";
+import { api, setSession, formData, download, safeRedirectPath } from "./api";
 import { useAuth } from "./auth-context";
 import { RegistrationPortal } from "./RegistrationPortal";
 const today = () =>
@@ -160,6 +160,8 @@ export function AuthPage({ initialTab = "Login" }) {
   const intent = useRef("member");
   const authCardRef = useRef(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const safeNext = safeRedirectPath(new URLSearchParams(location.search).get("next"));
   const { user } = useAuth();
   const extraFields = Object.values(registrationDetails).flat().map(({ group, ...field }) => ({ ...field, required: false }));
   const allRegisterFields = [...c.forms.register.map((field) => ({ ...field, required: false })), ...extraFields];
@@ -237,15 +239,20 @@ export function AuthPage({ initialTab = "Login" }) {
             title: "Welcome Back!",
             message: "Admin login successful. Redirecting to your dashboard.",
             actionText: "Go to Dashboard",
-            onAction: () => navigate("/admin"),
+            onAction: () => navigate(safeNext || "/admin"),
             autoCloseMs: 1600,
           });
           return;
         }
       }
       if (tab === "Register") {
-        if (values.registrationType === "Register Cadets" || intent.current === "enroll") navigate("/enroll");
+        if (safeNext && !safeNext.startsWith("/admin")) navigate(safeNext);
+        else if (values.registrationType === "Register Cadets" || intent.current === "enroll") navigate("/enroll");
         else navigate("/member");
+        return;
+      }
+      if (safeNext && (data.user.role === "admin" || !safeNext.startsWith("/admin"))) {
+        navigate(safeNext);
         return;
       }
       navigate(

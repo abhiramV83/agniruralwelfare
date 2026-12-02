@@ -1,6 +1,19 @@
 let accessToken = null;
 let refreshPromise = null;
 let onSession = () => {};
+export function safeRedirectPath(next) {
+  if (typeof next !== "string") return null;
+  const trimmed = next.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    /^\/[a-z]+:/i.test(trimmed)
+  ) {
+    return null;
+  }
+  return trimmed;
+}
 export function setSession(data) {
   accessToken = data?.accessToken || null;
   onSession(data?.user || null);
