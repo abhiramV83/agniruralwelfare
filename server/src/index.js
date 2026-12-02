@@ -112,9 +112,11 @@ try {
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
   startupLog("Indexes ready. Migrating legacy data...");
   await migrateLegacyData(mongoose.connection.db, cfg.encryptionKey);
-  startupLog("Verifying core administrative accounts and assets...");
-  const { seedDatabase } = await import("./seed.js");
-  await seedDatabase();
+  if (process.env.NODE_ENV !== "production") {
+    startupLog("Verifying core administrative accounts and assets...");
+    const { seedDatabase } = await import("./seed.js");
+    await seedDatabase();
+  }
 } catch (error) {
   startupLog(`MongoDB index initialization or setup failed: ${error?.message || error}`);
   process.exit(1);

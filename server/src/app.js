@@ -43,18 +43,23 @@ export function createApp(cfg) {
   const app = express();
   app.disable("x-powered-by");
   app.use(helmet({ crossOriginResourcePolicy: { policy: "same-origin" } }));
+  const devOrigins = cfg.production
+    ? []
+    : [
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:5000",
+        "http://localhost:5000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
+        "http://127.0.0.1:4173",
+        "http://localhost:4173",
+        "http://127.0.0.1:5001",
+        "http://localhost:5001",
+      ];
   const allowedOrigins = [
     ...(cfg.clientOrigins || [cfg.origin]),
-    "http://127.0.0.1:5173",
-    "http://localhost:5173",
-    "http://127.0.0.1:5000",
-    "http://localhost:5000",
-    "http://127.0.0.1:3000",
-    "http://localhost:3000",
-    "http://127.0.0.1:4173",
-    "http://localhost:4173",
-    "http://127.0.0.1:5001",
-    "http://localhost:5001",
+    ...devOrigins,
   ].map((o) => (o ? o.trim().replace(/\/$/, "").toLowerCase() : "")).filter(Boolean);
   const isPrivateOrLoopbackHost = (hostname) => {
     if (!hostname) return false;
@@ -72,20 +77,21 @@ export function createApp(cfg) {
     );
   };
   const isOriginAllowed = (requestOrigin, reqHost = null) => {
-    if (!requestOrigin || requestOrigin === "null") return true;
+    if (!requestOrigin) return true;
+    if (requestOrigin === "null") return !cfg.production;
     const cleanOrigin = requestOrigin.trim().replace(/\/$/, "").toLowerCase();
     if (allowedOrigins.includes(cleanOrigin)) return true;
     try {
       const url = new URL(requestOrigin);
-      // Loopback/localhost and private RFC1918 IPs on ANY port are always allowed
-      if (isPrivateOrLoopbackHost(url.hostname)) {
+      // Loopback/localhost and private RFC1918 IPs on ANY port are allowed only in non-production
+      if (!cfg.production && isPrivateOrLoopbackHost(url.hostname)) {
         return true;
       }
       if (reqHost) {
         const cleanHost = reqHost.split(":")[0].toLowerCase();
         const urlHost = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
         if (urlHost === cleanHost) return true;
-        if (isPrivateOrLoopbackHost(cleanHost) && isPrivateOrLoopbackHost(urlHost)) {
+        if (!cfg.production && isPrivateOrLoopbackHost(cleanHost) && isPrivateOrLoopbackHost(urlHost)) {
           return true;
         }
       }
